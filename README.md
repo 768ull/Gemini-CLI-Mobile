@@ -74,15 +74,18 @@ Clone o repositório com seus submódulos:
     git clone --recurse-submodules https://github.com/768ull/Gemini-CLI-Mobile.git
     cd Gemini-CLI-Mobile
 
-Compile o APK de desenvolvimento:
+A engine PRoot upstream declara compileSdk 37, que ainda é publicado como SDK Preview no Android 17. O script abaixo ajusta os três módulos upstream para API 36 estável antes de compilar; o app continua compatível com Android 17 e versões posteriores.
 
+Prepare e compile o APK de desenvolvimento:
+
+    bash scripts/prepare_android_build.sh
     third_party/pr/android/gradlew -p android :app:assembleDebug
 
 O APK de desenvolvimento será criado em:
 
     android/app/build/outputs/apk/debug/app-debug.apk
 
-A compilação usa JDK 17, Android SDK API 37, Android NDK 27.2.12479018 e CMake 3.22.1.
+A compilação usa JDK 17, Android SDK API 36, Android NDK 27.2.12479018 e CMake 3.22.1.
 
 ## GitHub Actions, APK e Releases
 
