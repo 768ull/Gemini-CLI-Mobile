@@ -10,7 +10,7 @@ Aplicativo Android nativo para executar Gemini CLI e Gemini API CLI em um ambien
 - Gemini CLI instalado pelo pacote npm oficial @google/gemini-cli.
 - Gemini API CLI instalado pelo release oficial Linux ARM64 com verificação SHA-256.
 - Atalhos para abrir Gemini CLI, Gemini API CLI e um terminal Linux geral.
-- Fontes dos dois CLIs fornecidos pelo usuário preservadas em submódulos dedicados dentro de third_party/.
+- Fontes dos dois CLIs fornecidos preservadas como submódulos em third_party/.
 
 ## Como o Linux funciona
 
@@ -22,13 +22,13 @@ A engine Android PRoot é integrada como submódulo em third_party/pr, fixada em
 
 ## Primeira utilização
 
-1. Abra o app e toque em Instalar ambiente Linux. O Debian ARM64 será baixado e preparado no espaço privado do app.
-2. Toque em Instalar Gemini CLI + Gemini API CLI. O instalador prepara Node.js 22, instala @google/gemini-cli e baixa o binário Linux ARM64 gemini-api.
-3. Abra Gemini CLI, Gemini API CLI ou Terminal Linux.
+1. Abra o app e toque em **Instalar ambiente Linux**. O Debian ARM64 será baixado e preparado no espaço privado do app.
+2. Toque em **Instalar Gemini CLI + Gemini API CLI**. O instalador prepara Node.js 22, instala @google/gemini-cli e baixa o binário Linux ARM64 gemini-api.
+3. Abra **Gemini CLI**, **Gemini API CLI** ou **Terminal Linux**.
 
 É necessária conexão à internet e espaço livre para a distribuição Debian, Node.js e ferramentas. A primeira instalação baixa os pacotes e pode levar algum tempo, dependendo da conexão.
 
-Para usar uma chave da Gemini API no terminal, configure-a na sessão Linux:
+Para usar uma chave da Gemini API no terminal:
 
     export GEMINI_API_KEY="SUA_CHAVE"
 
@@ -39,31 +39,30 @@ Depois execute:
 
 A chave digitada no terminal fica no ambiente privado do app e não é enviada ao repositório.
 
-## Os dois CLIs não são a mesma ferramenta
+## Os dois CLIs
 
 Gemini CLI é o agente interativo de programação em TypeScript/Node.js. Gemini API CLI é um executável Go independente para chamadas diretas à API, análise de arquivos, geração de mídia e automação.
 
-Este projeto executa as ferramentas upstream dentro do Debian em vez de reimplementar o motor dos CLIs em Kotlin. Assim, o comportamento continua sendo o dos projetos de código aberto. Os submódulos com o código-fonte são mantidos para consulta, auditoria e futuras integrações; o app Android instala os pacotes binários publicados pelos projetos oficiais para executar as ferramentas no Debian.
+O aplicativo executa as ferramentas upstream dentro do Debian em vez de reimplementar os motores em Kotlin. Os submódulos com os fontes são mantidos para consulta e futuras integrações; os pacotes oficiais são instalados no ambiente Linux.
 
 As modalidades de autenticação do Gemini CLI podem mudar. Consulte as instruções atuais do upstream para verificar quais contas e licenças são aceitas. Gemini API CLI usa uma credencial compatível com a Gemini API.
 
 ## Código-fonte preservado neste repositório
 
-- Repositório móvel: https://github.com/768ull/Gemini-CLI-Mobile
-- Gemini CLI fornecido: third_party/gemini-cli (submódulo, commit 053ce2762f7660e4a00de481240032db2a8efdd1)
-- Gemini API CLI fornecido: third_party/gemini-api-cli (submódulo, commit 25b313634d75f39bb014eab39c68049bb888a43d)
+- Gemini CLI: third_party/gemini-cli
+- Gemini API CLI: third_party/gemini-api-cli
+- Engine PRoot Android: third_party/pr
 - Upstream Gemini CLI: https://github.com/google-gemini/gemini-cli
 - Upstream Gemini API CLI: https://github.com/google-gemini/gemini-api-cli
-- Engine PRoot para Android: third_party/pr (submódulo, commit 863c117c91be5e87a7d4253d9f1a14e30cb73c9a)
 
-Os CLIs são instalados de seus canais oficiais de distribuição: pacote npm e release Linux ARM64 com checksum.
+Os CLIs são instalados de seus canais oficiais: pacote npm e release Linux ARM64 com checksum.
 
-## Requisitos do primeiro APK
+## Requisitos
 
 - Android 9 ou superior (minSdk 28).
 - Dispositivo ARM64 / arm64-v8a.
 - Internet para a instalação inicial do Debian e das ferramentas.
-- O APK não embute todo o sistema Debian; ele é baixado uma única vez e fica no armazenamento privado do aplicativo.
+- O APK não embute a distribuição Debian inteira; ela é baixada uma vez e fica no armazenamento privado do aplicativo.
 
 O primeiro alvo de compilação é ARM64. Outros ABIs não fazem parte desta versão inicial.
 
@@ -76,13 +75,14 @@ Clone o repositório com seus submódulos:
 
 Compile o APK de desenvolvimento:
 
+    bash scripts/prepare_android_build.sh
     third_party/pr/android/gradlew -p android :app:assembleDebug
 
-O APK de desenvolvimento será criado em:
+O APK será criado em:
 
     android/app/build/outputs/apk/debug/app-debug.apk
 
-A compilação usa JDK 17, Android SDK API 37, Android NDK 27.2.12479018 e CMake 3.22.1.
+A compilação usa JDK 17, Android SDK API 37 (plataforma 37.2), Android NDK 27.2.12479018 e CMake 3.22.1.
 
 ## GitHub Actions, APK e Releases
 
@@ -95,7 +95,7 @@ Para publicar uma versão instalável e assinada, configure estes GitHub Actions
 - ANDROID_KEY_ALIAS — alias da chave.
 - ANDROID_KEY_PASSWORD — senha da chave.
 
-Depois crie e envie uma tag no formato v1.0.0. O workflow compila o APK de release, ativa assinatura V1, V2, V3 e V4 e cria uma GitHub Release com o APK e o arquivo .idsig quando gerado. Sem os secrets, o workflow ainda compila e disponibiliza um APK debug para testes, mas não cria uma release assinada.
+Depois crie e envie uma tag no formato v1.0.0. O workflow compila o APK de release, ativa assinatura V1, V2, V3 e V4 e cria uma GitHub Release com o APK e o arquivo .idsig quando gerado. Sem os secrets, o workflow compila e disponibiliza um APK debug para testes, mas não cria uma release assinada.
 
 Cada execução do workflow recebe um versionCode crescente para preservar a possibilidade de atualização do APK em instalações posteriores.
 
