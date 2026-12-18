@@ -5,7 +5,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo "== Atualizando os pacotes Debian =="
 apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl bash xz-utils
+apt-get install -y --no-install-recommends ca-certificates curl bash xz-utils tar gnupg
 
 echo "== Verificando Node.js =="
 needs_node=1
