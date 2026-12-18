@@ -71,36 +71,77 @@ private fun HomeScreen(app: GeminiMobileApp) {
         output = (output + chunk).takeLast(MAX_OUTPUT_CHARS)
     }
 
-    fun runOperation(
-        label: String,
-        task: suspend ((String) -> Unit) -> Int
-    ) {
-        if (busy) return
-        busy = true
-        operation = label
-        output = ""
-        scope.launch {
-            try {
-                val code = task(::appendOutput)
-                appendOutput("\n\n[processo finalizado: código $code]")
-                linuxReady = isDebianInstalled(app)
-                operation = if (code == 0) "Concluído" else "Concluído com erro"
-            } catch (error: Exception) {
-                appendOutput("\n\n[erro: ${error.message ?: error.javaClass.simpleName}]")
-                operation = "Falha"
-                linuxReady = isDebianInstalled(app)
-            } finally {
-                busy = false
-            }
-        }
-    }
-
     fun openTerminal(command: String? = null) {
         context.startActivity(
             Intent(context, TerminalActivity::class.java).apply {
                 if (command != null) putExtra(EXTRA_COMMAND, command)
             }
         )
+    }
+    fun openCliAutomatically(command: String, label: String) {
+        if (busy || !app.bootstrapSucceeded) return
+        busy = true
+        operation = "Preparando $label"
+        output = ""
+
+        scope.launch {
+            try {
+                if (!isDebianInstalled(app)) {
+                    operation = "Instalando Debian ARM64 automaticamente"
+                    val linuxCode = runPrCli(
+                        app = app,
+                        args = listOf("install", "debian"),
+                        direct = false,
+                        onOutput = ::appendOutput
+                    )
+                    if (linuxCode != 0) {
+                        throw IllegalStateException("A instalação do Debian terminou com código $linuxCode.")
+                    }
+                }
+                linuxReady = isDebianInstalled(app)
+                if (!linuxReady) {
+                    throw IllegalStateException("O ambiente Debian não foi encontrado após a instalação.")
+                }
+
+                val prCli = File(app.prefixDir, "bin/pr-cli").absolutePath
+                val loginPrefix = listOf(
+                    prCli, "login", "debian", "--user", "root", "--",
+                    "/bin/bash", "-lc"
+                )
+                operation = "Verificando os CLIs instalados"
+                val checkCode = runPrCli(
+                    app = app,
+                    args = loginPrefix + "command -v gemini >/dev/null 2>&1 && command -v gemini-api >/dev/null 2>&1",
+                    direct = true,
+                    onOutput = ::appendOutput
+                )
+
+                if (checkCode != 0) {
+                    operation = "Instalando Node.js e os CLIs oficiais automaticamente"
+                    val installScript = context.assets.open("install-gemini-tools.sh")
+                        .bufferedReader()
+                        .use { it.readText() }
+                    val installCode = runPrCli(
+                        app = app,
+                        args = loginPrefix + installScript,
+                        direct = true,
+                        onOutput = ::appendOutput
+                    )
+                    if (installCode != 0) {
+                        throw IllegalStateException("A instalação dos CLIs terminou com código $installCode.")
+                    }
+                }
+
+                operation = "Abrindo $label"
+                openTerminal(command)
+            } catch (error: Exception) {
+                appendOutput("\n\n[erro: ${error.message ?: error.javaClass.simpleName}]")
+                operation = "Não foi possível abrir $label"
+                linuxReady = isDebianInstalled(app)
+            } finally {
+                busy = false
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -150,22 +191,11 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Button(
-                    onClick = {
-                        runOperation("Instalando Debian ARM64") { onChunk ->
-                            runPrCli(
-                                app = app,
-                                args = listOf("install", "debian"),
-                                direct = false,
-                                onOutput = onChunk
-                            )
-                        }
-                    },
-                    enabled = !busy && app.bootstrapSucceeded && !linuxReady,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (linuxReady) "Ambiente Linux instalado" else "Instalar ambiente Linux")
-                }
+                Text(
+                    "Não é necessário instalar manualmente. Ao abrir um dos CLIs, o aplicativo prepara o Debian automaticamente quando necessário.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -176,38 +206,9 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Ferramentas Gemini", fontWeight = FontWeight.SemiBold)
+                Text("Preparação automática", fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Instala Node.js 22, Gemini CLI (@google/gemini-cli) e Gemini API CLI (Linux ARM64).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Button(
-                    onClick = {
-                        val script = context.assets.open("install-gemini-tools.sh")
-                            .bufferedReader()
-                            .use { it.readText() }
-                        val prCli = File(app.prefixDir, "bin/pr-cli").absolutePath
-                        val args = listOf(
-                            prCli, "login", "debian", "--user", "root", "--",
-                            "/bin/bash", "-lc", script
-                        )
-                        runOperation("Instalando os CLIs oficiais") { onChunk ->
-                            runPrCli(
-                                app = app,
-                                args = args,
-                                direct = true,
-                                onOutput = onChunk
-                            )
-                        }
-                    },
-                    enabled = !busy && linuxReady,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Instalar Gemini CLI + Gemini API CLI")
-                }
-                Text(
-                    "A instalação dos CLIs é feita dentro do Debian e pode levar alguns minutos.",
+                    "No primeiro toque, o aplicativo instala o Debian ARM64, Node.js 22 e os dois CLIs oficiais que estiverem faltando. Depois abre diretamente a ferramenta escolhida.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -222,19 +223,24 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Abrir", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Toque no botão desejado. O app verifica e instala automaticamente o que estiver faltando; você não precisa digitar comandos para iniciar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Button(
-                    onClick = { openTerminal("gemini") },
-                    enabled = !busy && linuxReady,
+                    onClick = { openCliAutomatically("gemini", "Gemini CLI") },
+                    enabled = !busy && app.bootstrapSucceeded,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Gemini CLI")
+                    Text("Abrir Gemini CLI")
                 }
                 Button(
-                    onClick = { openTerminal("gemini-api") },
+                    onClick = { openCliAutomatically("gemini-api", "Gemini API CLI") },
                     enabled = !busy && linuxReady,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Gemini API CLI")
+                    Text("Abrir Gemini API CLI")
                 }
                 OutlinedButton(
                     onClick = { openTerminal() },
@@ -279,7 +285,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
         }
 
         Text(
-            "Para autenticar pela API, abra o Terminal Linux e configure GEMINI_API_KEY na sessão. O Gemini CLI também pode oferecer seus próprios fluxos de login, conforme as permissões da conta.",
+            "A instalação e a abertura são automáticas. Na primeira utilização, o Gemini CLI pode solicitar login com sua conta Google; o Gemini API CLI pode solicitar uma chave da Gemini API.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

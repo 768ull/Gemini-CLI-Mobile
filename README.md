@@ -9,7 +9,8 @@ Aplicativo Android nativo para executar Gemini CLI e Gemini API CLI em um ambien
 - Linux sem root e sem exigir Termux.
 - Gemini CLI instalado pelo pacote npm oficial @google/gemini-cli.
 - Gemini API CLI instalado pelo release oficial Linux ARM64 com verificação SHA-256.
-- Atalhos para abrir Gemini CLI, Gemini API CLI e um terminal Linux geral.
+- Instalação automática sob demanda do Debian ARM64, Node.js e CLIs oficiais ao tocar em Abrir.
+- Atalhos para abrir Gemini CLI, Gemini API CLI e um terminal Linux geral sem digitar comandos.
 - Fontes dos dois CLIs fornecidos preservadas como submódulos em third_party/.
 
 ## Como o Linux funciona
@@ -22,22 +23,16 @@ A engine Android PRoot é integrada como submódulo em third_party/pr, fixada em
 
 ## Primeira utilização
 
-1. Abra o app e toque em **Instalar ambiente Linux**. O Debian ARM64 será baixado e preparado no espaço privado do app.
-2. Toque em **Instalar Gemini CLI + Gemini API CLI**. O instalador prepara Node.js 22, instala @google/gemini-cli e baixa o binário Linux ARM64 gemini-api.
-3. Abra **Gemini CLI**, **Gemini API CLI** ou **Terminal Linux**.
+1. Instale e abra o APK.
+2. Toque em **Abrir Gemini CLI** ou **Abrir Gemini API CLI**.
+3. O aplicativo verifica automaticamente se o Debian ARM64, Node.js 22 e os CLIs oficiais estão instalados. Se algo estiver faltando, instala no ambiente privado do app e inicia a ferramenta escolhida ao terminar.
+4. Para abrir um shell Linux comum, toque em **Terminal Linux**.
 
-É necessária conexão à internet e espaço livre para a distribuição Debian, Node.js e ferramentas. A primeira instalação baixa os pacotes e pode levar algum tempo, dependendo da conexão.
+Não é necessário digitar comandos para instalar ou iniciar os dois CLIs. É necessária conexão à internet e espaço livre para o Debian, Node.js e ferramentas. A primeira instalação baixa os componentes e pode levar algum tempo.
 
-Para usar uma chave da Gemini API no terminal:
+### Autenticação
 
-    export GEMINI_API_KEY="SUA_CHAVE"
-
-Depois execute:
-
-    gemini-api generate "Olá"
-    gemini
-
-A chave digitada no terminal fica no ambiente privado do app e não é enviada ao repositório.
+A instalação é automática, mas a autenticação continua vinculada à sua conta. Na primeira execução, o Gemini CLI pode solicitar login com Google. O Gemini API CLI inicia automaticamente seu próprio fluxo de autenticação e pode solicitar uma chave da Gemini API.
 
 ## Os dois CLIs
 

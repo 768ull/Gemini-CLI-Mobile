@@ -46,7 +46,7 @@ class TerminalActivity : ComponentActivity() {
             } else {
                 val safeCommand = when (command) {
                     "gemini" -> "exec gemini"
-                    "gemini-api" -> "exec gemini-api"
+                    "gemini-api" -> "gemini-api whoami >/dev/null 2>&1 || gemini-api auth login || exit; exec gemini-api"
                     else -> "exec bash -l"
                 }
                 val prCli = java.io.File(app.prefixDir, "bin/pr-cli").absolutePath

@@ -26,17 +26,26 @@ fi
 node --version
 npm --version
 
-echo "== Instalando Gemini CLI oficial =="
-npm install --global @google/gemini-cli
+if command -v gemini >/dev/null 2>&1; then
+  echo "== Gemini CLI já está instalado =="
+else
+  echo "== Instalando Gemini CLI oficial =="
+  npm install --global @google/gemini-cli
+fi
 
-echo "== Instalando Gemini API CLI Linux ARM64 =="
-curl -fsSL https://raw.githubusercontent.com/google-gemini/gemini-api-cli/main/scripts/install.sh \
-  -o /tmp/gemini-api-install.sh
-GEMINI_INSTALL_DIR=/usr/local/bin bash /tmp/gemini-api-install.sh
-rm -f /tmp/gemini-api-install.sh /tmp/nodesource_setup.sh
+if command -v gemini-api >/dev/null 2>&1; then
+  echo "== Gemini API CLI já está instalado =="
+else
+  echo "== Instalando Gemini API CLI Linux ARM64 =="
+  curl -fsSL https://raw.githubusercontent.com/google-gemini/gemini-api-cli/main/scripts/install.sh \
+    -o /tmp/gemini-api-install.sh
+  GEMINI_INSTALL_DIR=/usr/local/bin bash /tmp/gemini-api-install.sh
+  rm -f /tmp/gemini-api-install.sh
+fi
+rm -f /tmp/nodesource_setup.sh
 
 echo "== Verificando as duas ferramentas =="
 gemini --version
 gemini-api version
 
-echo "Instalação finalizada. Use 'gemini' ou 'gemini-api' no terminal."
+echo "Instalação finalizada. Os botões do aplicativo já podem abrir cada ferramenta automaticamente."
