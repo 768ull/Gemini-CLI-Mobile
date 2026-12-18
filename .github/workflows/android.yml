@@ -14,10 +14,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository and Linux engine
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Fetch Linux engine and terminal dependency only
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth=1 third_party/pr
+          git -C third_party/pr submodule update --init --depth=1 vendor/termlib
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

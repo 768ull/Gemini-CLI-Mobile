@@ -37,6 +37,6 @@ rm -f /tmp/gemini-api-install.sh /tmp/nodesource_setup.sh
 
 echo "== Verificando as duas ferramentas =="
 gemini --version
-gemini-api --version
+gemini-api version
 
 echo "Instalação finalizada. Use 'gemini' ou 'gemini-api' no terminal."
