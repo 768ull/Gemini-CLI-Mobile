@@ -1,0 +1,150 @@
+package com.geminiclimobile
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import id.or.oo.pr.engine.ProotLauncher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.connectbot.terminal.Terminal
+import org.connectbot.terminal.TerminalEmulatorFactory
+
+class TerminalActivity : ComponentActivity() {
+
+    private var activeSession: ProotLauncher.Session? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+
+        val app = application as GeminiMobileApp
+        val command = intent.getStringExtra(EXTRA_COMMAND)
+        val session = try {
+            if (command == null) {
+                ProotLauncher(app).startSession("debian", rows = 40, cols = 120)
+            } else {
+                val safeCommand = when (command) {
+                    "gemini" -> "exec gemini"
+                    "gemini-api" -> "exec gemini-api"
+                    else -> "exec bash -l"
+                }
+                val prCli = java.io.File(app.prefixDir, "bin/pr-cli").absolutePath
+                ProotLauncher(app).startCustomSession(
+                    listOf(
+                        prCli, "login", "debian", "--user", "root", "--",
+                        "/bin/bash", "-lc", safeCommand
+                    ),
+                    rows = 40,
+                    cols = 120
+                )
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        if (session == null) {
+            finish()
+            return
+        }
+        activeSession = session
+
+        val terminalEmulator = TerminalEmulatorFactory.create(
+            looper = android.os.Looper.getMainLooper(),
+            initialRows = 40,
+            initialCols = 120,
+            defaultForeground = Color.White,
+            defaultBackground = Color(0xFF111318),
+            onKeyboardInput = { data -> session.write(data) },
+            onResize = { dimensions -> session.resize(dimensions.rows, dimensions.columns) }
+        )
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = session.read(buffer)
+                if (count < 0) break
+                if (count > 0) terminalEmulator.writeInput(buffer, 0, count)
+            }
+        }
+
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color(0xFF111318)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .systemBarsPadding()
+                            .imePadding()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                when (command) {
+                                    "gemini" -> "Gemini CLI"
+                                    "gemini-api" -> "Gemini API CLI"
+                                    else -> "Terminal Linux"
+                                },
+                                color = Color.White
+                            )
+                            TextButton(onClick = { finish() }) {
+                                Text("Fechar")
+                            }
+                        }
+
+                        Terminal(
+                            terminalEmulator = terminalEmulator,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            initialFontSize = 12.sp,
+                            backgroundColor = Color(0xFF111318),
+                            foregroundColor = Color.White,
+                            keyboardEnabled = true,
+                            showSoftKeyboard = true,
+                            onTerminalTap = {
+                                window.decorView.post {
+                                    WindowCompat.getInsetsController(window, window.decorView)
+                                        .show(WindowInsetsCompat.Type.ime())
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        activeSession?.close()
+        activeSession = null
+        super.onDestroy()
+    }
+}

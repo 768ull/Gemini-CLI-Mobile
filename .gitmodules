@@ -1,0 +1,9 @@
+[submodule "third_party/pr"]
+	path = third_party/pr
+	url = https://github.com/oonid/pr.git
+[submodule "third_party/gemini-cli"]
+	path = third_party/gemini-cli
+	url = https://github.com/768ull/gemini-cli.git
+[submodule "third_party/gemini-api-cli"]
+	path = third_party/gemini-api-cli
+	url = https://github.com/768ull/gemini-api-cli.git
