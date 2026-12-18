@@ -237,7 +237,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 }
                 Button(
                     onClick = { openCliAutomatically("gemini-api", "Gemini API CLI") },
-                    enabled = !busy && linuxReady,
+                    enabled = !busy && app.bootstrapSucceeded,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Abrir Gemini API CLI")
