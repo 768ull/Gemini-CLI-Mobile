@@ -23,7 +23,7 @@ jobs:
           git submodule update --init --depth=1 third_party/pr
           git -C third_party/pr submodule update --init --depth=1 vendor/termlib
 
-      - name: Patch upstream modules for stable Android SDK 36
+      - name: Align Linux engine modules with Android API 37
         run: bash scripts/prepare_android_build.sh
 
       - name: Set up JDK 17
