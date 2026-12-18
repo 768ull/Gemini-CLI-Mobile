@@ -113,30 +113,19 @@ jobs:
               continue
             fi
 
-            artifact_id="$(gh api \
-              "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts" \
-              --jq '.artifacts[]
-                | select(.name == "Gemini-CLI-Mobile-APK" and .expired == false)
-                | .id' | head -n 1 || true)"
-
-            if [[ -z "$artifact_id" ]]; then
-              echo "Execução $run_number sem artefato disponível; ignorando."
+            temp_dir="$(mktemp -d)"
+            echo "Baixando o APK de depuração da execução $run_number."
+            if ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
+              --name "Gemini-CLI-Mobile-APK" --dir "$temp_dir"; then
+              echo "Execução $run_number sem artefato baixável; ignorando."
+              rm -rf "$temp_dir"
               continue
             fi
 
-            temp_dir="$(mktemp -d)"
-            trap 'rm -rf "$temp_dir"' EXIT
-
-            echo "Baixando o APK de depuração da execução $run_number."
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" \
-              > "$temp_dir/artifact.zip"
-            unzip -q "$temp_dir/artifact.zip" -d "$temp_dir/unpacked"
-
-            apk_path="$(find "$temp_dir/unpacked" -type f -name 'Gemini-CLI-Mobile-debug.apk' -print -quit)"
+            apk_path="$(find "$temp_dir" -type f -name 'Gemini-CLI-Mobile-debug.apk' -print -quit)"
             if [[ -z "$apk_path" ]]; then
               echo "Execução $run_number não contém APK de depuração; ignorando."
               rm -rf "$temp_dir"
-              trap - EXIT
               continue
             fi
 
