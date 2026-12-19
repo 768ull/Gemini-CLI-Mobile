@@ -17,6 +17,7 @@ data class ChatMessage(
     val role: String,
     val text: String,
     val files: List<GeminiFileRef> = emptyList(),
+    val attachmentNames: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -68,6 +69,7 @@ object ChatHistoryStore {
                 put("role", message.role)
                 put("text", message.text)
                 put("createdAt", message.createdAt)
+                put("attachmentNames", JSONArray(message.attachmentNames))
                 val files = JSONArray()
                 message.files.forEach { file ->
                     files.put(JSONObject().apply {
@@ -104,11 +106,14 @@ object ChatHistoryStore {
                         )
                     }
                 }
+                val attachmentNamesJson = message.optJSONArray("attachmentNames") ?: JSONArray()
+                val names = buildList { for (k in 0 until attachmentNamesJson.length()) add(attachmentNamesJson.optString(k)) }
                 add(
                     ChatMessage(
                         role = message.optString("role", "user"),
                         text = message.optString("text"),
                         files = files,
+                        attachmentNames = names.ifEmpty { files.map { it.displayName } },
                         createdAt = message.optLong("createdAt", 0L)
                     )
                 )

@@ -1,38 +1,70 @@
 package com.geminiclimobile
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import id.or.oo.pr.engine.ProotLauncher
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +75,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -59,28 +91,47 @@ class MainActivity : ComponentActivity() {
 private fun HomeScreen(app: GeminiMobileApp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var conversations by remember {
+        mutableStateOf(ChatHistoryStore.load(context).ifEmpty { listOf(ChatConversation()) })
+    }
+    var activeConversationId by remember { mutableStateOf(conversations.first().id) }
+    var selectedModel by remember { mutableStateOf("gemini-2.5-flash") }
+    var availableModels by remember { mutableStateOf(emptyList<String>()) }
+    var modelStatus by remember { mutableStateOf("Adicione uma chave de API para carregar os modelos") }
+    var composer by remember { mutableStateOf("") }
+    var pendingFiles by remember { mutableStateOf(emptyList<PendingChatFile>()) }
+    var sending by remember { mutableStateOf(false) }
+    var sendStatus by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
+    var drawerOpen by remember { mutableStateOf(false) }
+    var modelMenuOpen by remember { mutableStateOf(false) }
+    var keyDialogOpen by remember { mutableStateOf(false) }
+    var apiKeyInput by remember { mutableStateOf("") }
+    var apiKeySaved by remember { mutableStateOf(SecureApiKeyStore.hasKey(context)) }
+    var keySaving by remember { mutableStateOf(false) }
+    var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+    var environmentBusy by remember { mutableStateOf(false) }
 
-    var linuxReady by remember { mutableStateOf(isDebianInstalled(app)) }
-    var busy by remember { mutableStateOf(false) }
-    var operation by remember { mutableStateOf("Pronto") }
-    var markerBuffer by remember { mutableStateOf("") }
+    val activeConversation = conversations.firstOrNull { it.id == activeConversationId }
+        ?: conversations.first()
 
-    fun appendOutput(chunk: String) {
-        val lines = (markerBuffer + chunk).split("\n")
-        markerBuffer = lines.last()
-        lines.dropLast(1).forEach { rawLine ->
-            val line = rawLine.trimEnd('\r')
-            if (line.startsWith("__GEMINI_INSTALL_PROGRESS__|")) {
-                val parts = line.split("|", limit = 4)
-                if (parts.size == 4) {
-                    val percent = parts[1].toIntOrNull() ?: 0
-                    app.completeSetupStep(percent, parts[2], parts[3])
-                    app.appendTerminalLog(">>> [$percent%] ${parts[3]}\n")
-                }
-            } else {
-                app.appendTerminalLog(rawLine + "\n")
-            }
-        }
+    fun saveConversations(updated: List<ChatConversation>) {
+        conversations = updated.sortedByDescending { it.updatedAt }
+        ChatHistoryStore.save(context, conversations)
+    }
+
+    fun updateConversation(conversation: ChatConversation) {
+        val updated = conversations.map { if (it.id == conversation.id) conversation else it }
+        saveConversations(updated)
+    }
+
+    fun createNewChat() {
+        val newConversation = ChatConversation()
+        saveConversations(listOf(newConversation) + conversations)
+        activeConversationId = newConversation.id
+        composer = ""
+        pendingFiles = emptyList()
+        notice = ""
     }
 
     fun openTerminal(command: String? = null) {
@@ -90,329 +141,557 @@ private fun HomeScreen(app: GeminiMobileApp) {
             }
         )
     }
-    fun openOfficialUrl(url: String) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+    fun refreshModels(apiKey: String) {
+        scope.launch {
+            modelStatus = "Carregando modelos disponíveis..."
+            try {
+                val models = withContext(Dispatchers.IO) { GeminiApiClient.listModels(apiKey) }
+                availableModels = models
+                if (models.isNotEmpty() && selectedModel !in models) selectedModel = models.first()
+                modelStatus = if (models.isEmpty()) "Nenhum modelo compatível foi encontrado para esta chave."
+                    else "${models.size} modelos disponíveis"
+            } catch (error: Exception) {
+                modelStatus = error.message ?: "Não foi possível carregar os modelos."
+            }
+        }
     }
 
-    fun openOfficialApp(packageName: String, playStoreUrl: String) {
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
-        if (launchIntent != null) context.startActivity(launchIntent)
-        else openOfficialUrl(playStoreUrl)
+    fun saveApiKey() {
+        val key = apiKeyInput.trim()
+        if (key.isBlank()) {
+            keyDialogOpen = false
+            return
+        }
+        keySaving = true
+        try {
+            SecureApiKeyStore.save(context, key)
+            apiKeySaved = true
+            app.appendTerminalLog("\n[API KEY] Chave da Gemini API configurada; valor ocultado.\n")
+            app.syncGeminiKeyToDebian()
+            apiKeyInput = ""
+            keyDialogOpen = false
+            refreshModels(key)
+        } catch (error: Exception) {
+            notice = error.message ?: "Não foi possível salvar a chave."
+        } finally {
+            keySaving = false
+        }
     }
 
-    fun openCliAutomatically(command: String, label: String) {
-        if (busy || !app.bootstrapSucceeded) return
-        busy = true
-        operation = "Preparando $label"
-        markerBuffer = ""
-        app.beginSetup(label)
+    fun startSpeechRecognition() {
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            notice = "O reconhecimento de voz não está disponível neste dispositivo."
+            return
+        }
+        val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+        speechRecognizer?.destroy()
+        speechRecognizer = recognizer
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { notice = "Pode falar..." }
+            override fun onBeginningOfSpeech() { notice = "Ouvindo..." }
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() { notice = "Convertendo voz em texto..." }
+            override fun onError(error: Int) {
+                notice = when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH -> "Não consegui reconhecer a fala."
+                    SpeechRecognizer.ERROR_AUDIO -> "Falha ao capturar o áudio."
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permita o acesso ao microfone."
+                    else -> "O reconhecimento de voz foi interrompido."
+                }
+            }
+            override fun onResults(results: Bundle?) {
+                val recognized = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull().orEmpty()
+                if (recognized.isNotBlank()) {
+                    composer = listOf(composer, recognized).filter { it.isNotBlank() }.joinToString(" ")
+                    notice = "Voz convertida em mensagem."
+                } else {
+                    notice = "Nenhuma fala foi reconhecida."
+                }
+            }
+            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        }
+        recognizer.startListening(intent)
+    }
 
+    val microphonePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startSpeechRecognition() else notice = "Permissão de microfone negada."
+    }
+
+    val filePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val newFiles = uris.mapNotNull { uri -> describeFile(context, uri) }
+        pendingFiles = (pendingFiles + newFiles).distinctBy { it.uri }.take(8)
+        if (uris.isNotEmpty() && newFiles.isEmpty()) notice = "Não foi possível ler os arquivos selecionados."
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { speechRecognizer?.destroy() }
+    }
+
+    fun sendMessage() {
+        val prompt = composer.trim()
+        if (prompt.isBlank() && pendingFiles.isEmpty()) return
+        val apiKey = SecureApiKeyStore.get(context)
+        if (apiKey.isNullOrBlank()) {
+            keyDialogOpen = true
+            notice = "Adicione sua chave da Gemini API para conversar."
+            return
+        }
+        if (sending) return
+
+        val conversationBeforeSend = activeConversation
+        val userMessage = ChatMessage(
+            role = "user",
+            text = prompt,
+            attachmentNames = pendingFiles.map { it.displayName }
+        )
+        val withUser = conversationBeforeSend.copy(
+            title = if (conversationBeforeSend.messages.isEmpty()) {
+                prompt.take(44).ifBlank { pendingFiles.firstOrNull()?.displayName ?: "Nova conversa" }
+            } else conversationBeforeSend.title,
+            messages = conversationBeforeSend.messages + userMessage,
+            updatedAt = System.currentTimeMillis()
+        )
+        updateConversation(withUser)
+        val outgoingFiles = pendingFiles
+        composer = ""
+        pendingFiles = emptyList()
+        sending = true
+        sendStatus = "Preparando mensagem..."
+
+        scope.launch {
+            try {
+                val reply = withContext(Dispatchers.IO) {
+                    GeminiApiClient.generate(
+                        context = context,
+                        apiKey = apiKey,
+                        model = selectedModel,
+                        history = conversationBeforeSend.messages,
+                        prompt = prompt,
+                        attachments = outgoingFiles
+                    ) { stage ->
+                        sendStatus = stage
+                    }
+                }
+                val current = conversations.firstOrNull { it.id == activeConversationId } ?: withUser
+                val updatedUser = current.messages.lastOrNull { it.role == "user" }?.copy(files = reply.uploadedFiles)
+                val messages = current.messages.toMutableList()
+                if (updatedUser != null && messages.isNotEmpty()) messages[messages.lastIndex] = updatedUser
+                messages.add(ChatMessage(role = "model", text = reply.text))
+                updateConversation(current.copy(messages = messages, updatedAt = System.currentTimeMillis()))
+                notice = ""
+            } catch (error: Exception) {
+                val message = error.message ?: "Ocorreu um erro ao conversar com o Gemini."
+                val current = conversations.firstOrNull { it.id == activeConversationId } ?: withUser
+                updateConversation(
+                    current.copy(
+                        messages = current.messages + ChatMessage(role = "model", text = "Não foi possível concluir a solicitação: $message"),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            } finally {
+                sending = false
+                sendStatus = ""
+            }
+        }
+    }
+
+    fun prepareEnvironment() {
+        if (environmentBusy || !app.bootstrapSucceeded) return
+        environmentBusy = true
+        app.beginSetup("ambiente de programação")
+        app.appendTerminalLog("> Preparação única: Debian, Node.js, Git, GitHub CLI, Gemini CLI e Gemini API CLI\n")
         scope.launch {
             try {
                 if (!isDebianInstalled(app)) {
                     app.setSetupStage("debian", "Baixando e instalando Debian ARM64", startPercent = 5)
-                    app.appendTerminalLog("> pr-cli install debian\n")
-                    operation = "Instalando Debian ARM64 automaticamente"
-                    val linuxCode = runPrCli(
-                        app = app,
-                        args = listOf("install", "debian"),
-                        direct = false,
-                        onOutput = ::appendOutput
+                    val code = runPrCli(
+                        app, listOf("install", "debian"), direct = false,
+                        onOutput = { chunk -> app.appendTerminalLog(chunk) }
                     )
-                    if (linuxCode != 0) {
-                        throw IllegalStateException("A instalação do Debian terminou com código $linuxCode.")
-                    }
+                    if (code != 0) throw IllegalStateException("A instalação do Debian terminou com código $code.")
                 }
-                linuxReady = isDebianInstalled(app)
-                if (!linuxReady) {
-                    throw IllegalStateException("O ambiente Debian não foi encontrado após a instalação.")
-                }
-
-                app.completeSetupStep(20, "debian", "Debian ARM64 instalado")
                 val prCli = File(app.prefixDir, "bin/pr-cli").absolutePath
-                val loginPrefix = listOf(
-                    prCli, "login", "debian", "--user", "root", "--",
-                    "/bin/bash", "-lc"
-                )
-                app.setSetupStage("base", "Verificando pacotes e ferramentas de programação")
-                operation = "Verificando as ferramentas instaladas"
-                app.appendTerminalLog("> Verificando Node.js, Git, SSH, Python, CMake e CLIs oficiais\n")
-                val checkCode = runPrCli(
-                    app = app,
-                    args = loginPrefix + "command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 && command -v gemini >/dev/null 2>&1 && command -v gemini-api >/dev/null 2>&1 && command -v git >/dev/null 2>&1 && command -v gh >/dev/null 2>&1 && command -v ssh >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && command -v cmake >/dev/null 2>&1 && command -v cc >/dev/null 2>&1 && command -v make >/dev/null 2>&1",
+                val loginPrefix = listOf(prCli, "login", "debian", "--user", "root", "--", "/bin/bash", "-lc")
+                app.setSetupStage("base", "Verificando as ferramentas instaladas")
+                val check = runPrCli(
+                    app,
+                    loginPrefix + "command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 && command -v gemini >/dev/null 2>&1 && command -v gemini-api >/dev/null 2>&1 && command -v git >/dev/null 2>&1 && command -v gh >/dev/null 2>&1 && command -v ssh >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && command -v cmake >/dev/null 2>&1 && command -v cc >/dev/null 2>&1 && command -v make >/dev/null 2>&1",
                     direct = true,
-                    onOutput = ::appendOutput
+                    onOutput = { chunk -> app.appendTerminalLog(chunk) }
                 )
-
-                if (checkCode != 0) {
-                    app.setSetupStage("base", "Instalando pacotes Linux e ferramentas de programação", startPercent = 22)
-                    operation = "Instalando ferramentas Linux e CLIs oficiais"
-                    app.appendTerminalLog("> bash install-gemini-tools.sh\n")
-                    val installScript = context.assets.open("install-gemini-tools.sh")
-                        .bufferedReader()
-                        .use { it.readText() }
-                    val installCode = runPrCli(
-                        app = app,
-                        args = loginPrefix + installScript,
-                        direct = true,
-                        onOutput = ::appendOutput
-                    )
-                    if (installCode != 0) {
-                        throw IllegalStateException("A instalação dos CLIs terminou com código $installCode.")
-                    }
-                }
-
-                if (checkCode == 0) {
+                if (check == 0) {
                     app.completeSetup()
-                    app.appendTerminalLog("Os componentes já estavam instalados; nenhuma reinstalação foi necessária.\n")
+                    app.appendTerminalLog("Todas as ferramentas já estavam instaladas.\n")
                 } else {
+                    app.setSetupStage("base", "Instalando o ambiente completo", startPercent = 22)
+                    val script = context.assets.open("install-gemini-tools.sh").bufferedReader().use { it.readText() }
+                    val installCode = runPrCli(
+                        app, loginPrefix + script, direct = true,
+                        onOutput = { chunk -> handleInstallOutput(app, chunk) }
+                    )
+                    if (installCode != 0) throw IllegalStateException("A preparação terminou com código $installCode.")
                     app.completeSetup()
                 }
-                operation = "Abrindo $label"
-                openTerminal(command)
+                app.syncGeminiKeyToDebian()
+                notice = "Ambiente completo pronto."
+                if (!SecureApiKeyStore.hasKey(context)) keyDialogOpen = true
             } catch (error: Exception) {
-                val message = error.message ?: error.javaClass.simpleName
-                app.failSetup(message)
-                operation = "Não foi possível abrir $label"
-                linuxReady = isDebianInstalled(app)
+                app.failSetup(error.message ?: error.javaClass.simpleName)
+                notice = "A preparação falhou: ${error.message}"
             } finally {
-                busy = false
+                environmentBusy = false
             }
         }
     }
 
     LaunchedEffect(Unit) {
-        linuxReady = isDebianInstalled(app)
-        if (linuxReady && app.setupPercent == 0) {
-            app.completeSetupStep(20, "debian", "Debian ARM64 já estava instalado")
+        if (SecureApiKeyStore.hasKey(context)) {
+            apiKeySaved = true
+            SecureApiKeyStore.get(context)?.let { refreshModels(it) }
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text(
-            text = "Gemini CLI Mobile",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Terminal Android nativo com ambiente Linux ARM64 integrado.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Ambiente Linux", fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = when {
-                        !app.bootstrapSucceeded -> "A engine nativa não conseguiu preparar os arquivos."
-                        linuxReady -> "Debian ARM64 instalado"
-                        else -> "Debian ainda não instalado"
-                    },
-                    color = if (linuxReady && app.bootstrapSucceeded) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-                Text(
-                    text = "O app usa o kernel Linux do Android e executa o Debian em espaço de usuário por PRoot. Não precisa de root.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "Não é necessário instalar manualmente. Ao abrir um dos CLIs, o aplicativo prepara o Debian automaticamente quando necessário.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+    ModalNavigationDrawer(
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(
+                    modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Preparação do ambiente", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "${app.setupPercent}%",
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                    Text("Gemini CLI Mobile", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Button(onClick = { createNewChat(); drawerOpen = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text("＋  Novo chat")
+                    }
+                    NavigationDrawerItem(
+                        label = { Text("⚙  Configurações") },
+                        selected = false,
+                        onClick = { drawerOpen = false; keyDialogOpen = true; apiKeyInput = "" }
                     )
-                }
-                LinearProgressIndicator(
-                    progress = { app.setupPercent / 100f },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                val completedTasks = app.setupTasks.count { it.status == "completed" }
-                val remainingTasks = app.setupTasks.size - completedTasks
-                Text(
-                    "$completedTasks de ${app.setupTasks.size} etapas concluídas • faltam $remainingTasks",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(app.setupCurrentStep, style = MaterialTheme.typography.bodyMedium)
-                app.setupTasks.forEach { task ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                when (task.status) {
-                                    "completed" -> "✓"
-                                    "running" -> "●"
-                                    "failed" -> "✕"
-                                    else -> "○"
-                                },
-                                color = when (task.status) {
-                                    "completed" -> MaterialTheme.colorScheme.primary
-                                    "failed" -> MaterialTheme.colorScheme.error
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                            Text(task.title, style = MaterialTheme.typography.bodySmall)
+                    NavigationDrawerItem(
+                        label = { Text("▣  Preparar ambiente e ferramentas") },
+                        selected = false,
+                        onClick = { drawerOpen = false; prepareEnvironment() }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("⌁  Execução do Terminal em Tempo Real") },
+                        selected = false,
+                        onClick = {
+                            drawerOpen = false
+                            context.startActivity(Intent(context, InstallationLogActivity::class.java))
                         }
-                        Text(
-                            when (task.status) {
-                                "completed" -> "Concluído"
-                                "running" -> "Em andamento"
-                                "failed" -> "Falhou"
-                                else -> "Pendente"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Terminal Linux") },
+                        selected = false,
+                        onClick = { drawerOpen = false; openTerminal() }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Gemini CLI") },
+                        selected = false,
+                        onClick = { drawerOpen = false; openTerminal("gemini") }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Gemini API CLI") },
+                        selected = false,
+                        onClick = { drawerOpen = false; openTerminal("gemini-api") }
+                    )
+                    Text("Conversas", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                    conversations.sortedByDescending { it.updatedAt }.forEach { conversation ->
+                        NavigationDrawerItem(
+                            label = { Text(conversation.title.ifBlank { "Nova conversa" }, maxLines = 1) },
+                            selected = conversation.id == activeConversationId,
+                            onClick = {
+                                activeConversationId = conversation.id
+                                drawerOpen = false
+                            }
                         )
                     }
                 }
-                if (app.setupError.isNotBlank()) {
+            }
+        },
+        gesturesEnabled = true
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(onClick = { drawerOpen = true }) { Text("☰") }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Gemini CLI Mobile", fontWeight = FontWeight.Bold)
                     Text(
-                        app.setupError,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
+                        if (apiKeySaved) "Conectado à Gemini API" else "Configure sua chave para conversar",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                TextButton(onClick = { createNewChat() }) { Text("＋") }
+                TextButton(onClick = { apiKeyInput = ""; keyDialogOpen = true }) { Text("⚙") }
             }
-        }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            if (!app.environmentPrepared) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Ambiente e ferramentas", fontWeight = FontWeight.SemiBold)
+                            Text("${app.setupPercent}%", fontWeight = FontWeight.Bold)
+                        }
+                        LinearProgressIndicator(
+                            progress = { app.setupPercent / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(app.setupCurrentStep, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "${app.setupTasks.count { it.status == "completed" }} de ${app.setupTasks.size} etapas concluídas • faltam ${app.setupTasks.count { it.status != "completed" }}",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        if (app.setupTasks.any { it.status != "completed" }) {
+                            Text(
+                                app.setupTasks.filter { it.status != "completed" }.joinToString(" • ") { it.title },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (app.setupError.isNotBlank()) Text(app.setupError, color = MaterialTheme.colorScheme.error)
+                        Button(
+                            onClick = { prepareEnvironment() },
+                            enabled = !environmentBusy && app.bootstrapSucceeded,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (environmentBusy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                            else Text("Preparar ambiente e instalar tudo")
+                        }
+                    }
+                }
+            } else if (app.setupIsRunning || app.setupPercent in 1..99) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(app.setupCurrentStep, style = MaterialTheme.typography.bodySmall)
+                            Text("${app.setupPercent}%", fontWeight = FontWeight.Bold)
+                        }
+                        LinearProgressIndicator(progress = { app.setupPercent / 100f }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box {
+                    OutlinedButton(onClick = { modelMenuOpen = true }, enabled = availableModels.isNotEmpty()) {
+                        Text("Modelo: $selectedModel  ▾", maxLines = 1)
+                    }
+                    DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
+                        availableModels.forEach { model ->
+                            DropdownMenuItem(
+                                text = { Text(model) },
+                                onClick = { selectedModel = model; modelMenuOpen = false }
+                            )
+                        }
+                    }
+                }
+                Text(modelStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+
+            val listState = rememberLazyListState()
+            LaunchedEffect(activeConversation.messages.size, sending) {
+                if (activeConversation.messages.isNotEmpty()) {
+                    listState.animateScrollToItem(activeConversation.messages.size - 1)
+                }
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Abrir", fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Toque no botão desejado. O app verifica e instala automaticamente o que estiver faltando; você não precisa digitar comandos para iniciar.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Button(
-                    onClick = { openCliAutomatically("gemini", "Gemini CLI") },
-                    enabled = !busy && app.bootstrapSucceeded,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Abrir Gemini CLI")
+                if (activeConversation.messages.isEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("Olá! Como posso ajudar?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text("Envie uma mensagem ou anexe imagens, vídeos, áudio e documentos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (!apiKeySaved) {
+                                OutlinedButton(onClick = { keyDialogOpen = true }) { Text("Adicionar chave da API") }
+                            }
+                        }
+                    }
                 }
-                Button(
-                    onClick = { openCliAutomatically("gemini-api", "Gemini API CLI") },
-                    enabled = !busy && app.bootstrapSucceeded,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Abrir Gemini API CLI")
+                items(activeConversation.messages) { message ->
+                    val isUser = message.role == "user"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(0.92f),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(if (isUser) "Você" else "Gemini", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                if (message.text.isNotBlank()) Text(message.text)
+                                message.attachmentNames.forEach { Text("📎 $it", style = MaterialTheme.typography.bodySmall) }
+                                if (message.text.isBlank() && message.attachmentNames.isEmpty()) Text("Mensagem vazia")
+                            }
+                        }
+                    }
                 }
-                OutlinedButton(
-                    onClick = { openTerminal() },
-                    enabled = !busy && linuxReady,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Terminal Linux")
-                }
-            }
-        }
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Programação e GitHub", fontWeight = FontWeight.SemiBold)
-                Text("O ambiente inclui Git, GitHub CLI (gh), SSH, Python 3, compiladores e CMake. Conecte sua conta uma vez para usar repositórios, branches, Issues, Pull Requests e Git por HTTPS.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { openCliAutomatically("github-login", "Conectar GitHub") }, enabled = !busy && app.bootstrapSucceeded, modifier = Modifier.fillMaxWidth()) { Text("Conectar conta GitHub") }
-                OutlinedButton(onClick = { openCliAutomatically("github-cli", "GitHub CLI") }, enabled = !busy && app.bootstrapSucceeded, modifier = Modifier.fillMaxWidth()) { Text("Abrir GitHub CLI e Git") }
-            }
-        }
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Execução do Terminal em Tempo Real", fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Abra uma tela separada para acompanhar os comandos executados, as mensagens dos instaladores e toda a saída em tempo real.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedButton(
-                    onClick = {
-                        context.startActivity(Intent(context, InstallationLogActivity::class.java))
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Abrir execução do terminal")
+                if (sending) {
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text(sendStatus.ifBlank { "O Gemini está pensando..." }, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             }
-        }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Conexões oficiais", fontWeight = FontWeight.SemiBold)
-                Text("Acesse os serviços oficiais diretamente. Se o aplicativo Android já estiver instalado, ele será aberto; caso contrário, a página oficial da Play Store será mostrada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { openOfficialApp("com.google.android.apps.bard", "https://play.google.com/store/apps/details?id=com.google.android.apps.bard") }, modifier = Modifier.fillMaxWidth()) { Text("Abrir aplicativo oficial Gemini") }
-                OutlinedButton(onClick = { openOfficialUrl("https://gemini.google.com/app") }, modifier = Modifier.fillMaxWidth()) { Text("Site oficial Gemini") }
-                Button(onClick = { openOfficialApp("com.github.android", "https://play.google.com/store/apps/details?id=com.github.android") }, modifier = Modifier.fillMaxWidth()) { Text("Abrir aplicativo oficial GitHub") }
-                OutlinedButton(onClick = { openOfficialUrl("https://github.com") }, modifier = Modifier.fillMaxWidth()) { Text("Site oficial GitHub") }
-                OutlinedButton(onClick = { openOfficialUrl("https://aistudio.google.com/app/apikey") }, modifier = Modifier.fillMaxWidth()) { Text("Google AI Studio — chaves da API") }
-                OutlinedButton(onClick = { openOfficialUrl("https://ai.google.dev/gemini-api/docs") }, modifier = Modifier.fillMaxWidth()) { Text("Documentação oficial Gemini API") }
-                OutlinedButton(onClick = { openOfficialUrl("https://cli.github.com/manual/") }, modifier = Modifier.fillMaxWidth()) { Text("Manual oficial GitHub CLI") }
+            if (pendingFiles.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    pendingFiles.forEach { file ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("📎 ${file.displayName}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            TextButton(onClick = { pendingFiles = pendingFiles.filterNot { it.uri == file.uri } }) { Text("Remover") }
+                        }
+                    }
+                }
             }
-        }
 
-        if (busy) {
-            Row(
+            OutlinedTextField(
+                value = composer,
+                onValueChange = { composer = it },
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                placeholder = { Text("Digite uma mensagem...") },
+                minLines = 1,
+                maxLines = 4
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                CircularProgressIndicator()
-                Text(operation, modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }, enabled = !sending) { Text("＋ Anexar") }
+                    TextButton(
+                        onClick = {
+                            val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+                            if (permission == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                startSpeechRecognition()
+                            } else {
+                                microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        enabled = !sending
+                    ) { Text("🎙") }
+                }
+                Button(
+                    onClick = { sendMessage() },
+                    enabled = !sending && (composer.isNotBlank() || pendingFiles.isNotEmpty())
+                ) { Text(if (sending) "Enviando..." else "Enviar  ➤") }
             }
-        } else {
-            Text(operation, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (notice.isNotBlank()) {
+                Text(notice, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+    }
 
-
-        Text(
-            "A instalação e a abertura são automáticas. Na primeira utilização, o Gemini CLI pode solicitar login com sua conta Google; o Gemini API CLI pode solicitar uma chave da Gemini API.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+    if (keyDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!keySaving) keyDialogOpen = false },
+            title = { Text("Chave da Gemini API") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (apiKeySaved) "Há uma chave salva com criptografia do Android. Digite uma nova apenas para substituí-la."
+                        else "Cole sua chave da API. Ela será salva protegida pelo Android e configurada no ambiente do terminal sem exibir o valor nos registros."
+                    )
+                    OutlinedTextField(
+                        value = apiKeyInput,
+                        onValueChange = { apiKeyInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("API key") },
+                        placeholder = { Text("AIza...") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                    TextButton(onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
+                    }) { Text("Criar/consultar chave no Google AI Studio") }
+                    if (apiKeySaved) {
+                        TextButton(onClick = {
+                            SecureApiKeyStore.clear(context)
+                            apiKeySaved = false
+                            availableModels = emptyList()
+                            modelStatus = "Adicione uma chave para carregar os modelos"
+                            app.removeGeminiKeyFromDebian()
+                            app.appendTerminalLog("\n[API KEY] Chave removida do armazenamento local e do terminal.\n")
+                        }) { Text("Remover chave salva") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { saveApiKey() }, enabled = !keySaving && apiKeyInput.isNotBlank()) {
+                    Text(if (keySaving) "Salvando..." else "Salvar chave")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { keyDialogOpen = false }) { Text("Fechar") }
+            }
         )
+    }
+}
+
+private fun describeFile(context: android.content.Context, uri: Uri): PendingChatFile? {
+    val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+    var name = "Arquivo"
+    var size = -1L
+    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+        val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+        if (cursor.moveToFirst()) {
+            if (nameIndex >= 0) name = cursor.getString(nameIndex) ?: name
+            if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
+        }
+    }
+    if (size <= 0L) return null
+    return PendingChatFile(uri, name, mimeType, size)
+}
+
+private fun handleInstallOutput(app: GeminiMobileApp, chunk: String) {
+    val lines = chunk.split("\n")
+    lines.forEach { rawLine ->
+        val line = rawLine.trimEnd('\r')
+        if (line.startsWith("__GEMINI_INSTALL_PROGRESS__|")) {
+            val parts = line.split("|", limit = 4)
+            if (parts.size == 4) {
+                val percent = parts[1].toIntOrNull() ?: 0
+                app.completeSetupStep(percent, parts[2], parts[3])
+                app.appendTerminalLog(">>> [$percent%] ${parts[3]}\n")
+            }
+        } else if (line.isNotBlank()) {
+            app.appendTerminalLog(line + "\n")
+        }
     }
 }
 
@@ -423,12 +702,9 @@ private suspend fun runPrCli(
     onOutput: (String) -> Unit
 ): Int = withContext(Dispatchers.IO) {
     val launcher = ProotLauncher(app)
-    val session = if (direct) {
-        launcher.startCustomSession(args, rows = 30, cols = 100)
-    } else {
-        launcher.runCommand(args, rows = 30, cols = 100)
-    } ?: throw IllegalStateException("Não foi possível iniciar a sessão PRoot.")
-
+    val session = if (direct) launcher.startCustomSession(args, rows = 30, cols = 100)
+    else launcher.runCommand(args, rows = 30, cols = 100)
+        ?: throw IllegalStateException("Não foi possível iniciar a sessão PRoot.")
     val buffer = ByteArray(8192)
     try {
         while (true) {
@@ -436,12 +712,9 @@ private suspend fun runPrCli(
             if (count < 0) break
             if (count > 0) {
                 val chunk = String(buffer, 0, count, Charsets.UTF_8)
-                withContext(Dispatchers.Main.immediate) {
-                    onOutput(chunk)
-                }
+                withContext(Dispatchers.Main.immediate) { onOutput(chunk) }
             }
         }
-
         var attempts = 0
         while (session.exitCode == null && attempts < 60) {
             Thread.sleep(50)
@@ -454,10 +727,8 @@ private suspend fun runPrCli(
 }
 
 private fun isDebianInstalled(app: GeminiMobileApp): Boolean {
-    val prefix = app.prefixDir
-    val modern = File(prefix, "var/lib/pr/containers/debian/rootfs")
-    val legacy = File(prefix, "var/lib/pr/installed-rootfs/debian")
-    return modern.isDirectory || legacy.isDirectory
+    return File(app.prefixDir, "var/lib/pr/containers/debian/rootfs").isDirectory ||
+        File(app.prefixDir, "var/lib/pr/installed-rootfs/debian").isDirectory
 }
 
-const val EXTRA_COMMAND = "com.geminiclimobile.extra.COMMAND"
+private const val EXTRA_COMMAND = "com.geminiclimobile.extra.COMMAND"
