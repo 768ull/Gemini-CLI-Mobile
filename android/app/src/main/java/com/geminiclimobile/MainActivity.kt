@@ -51,6 +51,7 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -79,8 +81,22 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UiPreferences.applyTo(this)
         setContent {
-            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
+            MaterialTheme(
+                colorScheme = androidx.compose.material3.darkColorScheme(
+                    primary = Color(0xFF8AB4F8),
+                    onPrimary = Color(0xFF10233D),
+                    primaryContainer = Color(0xFF293C59),
+                    onPrimaryContainer = Color(0xFFDCE8FA),
+                    background = Color(0xFF000000),
+                    surface = Color(0xFF151515),
+                    surfaceVariant = Color(0xFF303030),
+                    onSurface = Color(0xFFF2F2F2),
+                    onSurfaceVariant = Color(0xFFBDBDBD),
+                    outline = Color(0xFF555555)
+                )
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -89,6 +105,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        UiPreferences.applyTo(this)
     }
 }
 
@@ -112,6 +133,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var modelMenuOpen by remember { mutableStateOf(false) }
     var attachmentMenuOpen by remember { mutableStateOf(false) }
     var pluginDialogOpen by remember { mutableStateOf(false) }
+    var settingsDialogOpen by remember { mutableStateOf(false) }
+    var immersiveFullscreen by remember { mutableStateOf(UiPreferences.isImmersiveEnabled(context)) }
     var thinkingMode by remember { mutableStateOf(false) }
     var keyDialogOpen by remember { mutableStateOf(false) }
     var apiKeyInput by remember { mutableStateOf("") }
@@ -287,8 +310,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
         if (prompt.isBlank() && pendingFiles.isEmpty()) return
         val apiKey = SecureApiKeyStore.get(context)
         if (apiKey.isNullOrBlank()) {
-            keyDialogOpen = true
-            notice = "Adicione sua chave da Gemini API para conversar."
+            settingsDialogOpen = true
+            notice = "Configure sua chave em Configurações > Chave da Gemini API."
             return
         }
         if (sending) return
@@ -390,8 +413,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     app.completeSetup()
                 }
                 app.syncGeminiKeyToDebian()
-                notice = "Ambiente completo pronto."
-                if (!SecureApiKeyStore.hasKey(context)) keyDialogOpen = true
+                notice = "Ambiente completo pronto. A chave da API pode ser configurada em Configurações."
             } catch (error: Exception) {
                 app.failSetup(error.message ?: error.javaClass.simpleName)
                 notice = "A preparação falhou: ${error.message}"
@@ -425,7 +447,10 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     NavigationDrawerItem(
                         label = { Text("⚙  Configurações") },
                         selected = false,
-                        onClick = { scope.launch { drawerState.close() }; keyDialogOpen = true; apiKeyInput = "" }
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            settingsDialogOpen = true
+                        }
                     )
 NavigationDrawerItem(
                         label = { Text("⌁  Execução do Terminal em Tempo Real") },
@@ -488,7 +513,7 @@ openTerminal("gemini-api") }
                     )
                 }
                 TextButton(onClick = { createNewChat() }) { Text("＋") }
-                TextButton(onClick = { apiKeyInput = ""; keyDialogOpen = true }) { Text("⚙") }
+                TextButton(onClick = { settingsDialogOpen = true }) { Text("⚙") }
             }
 
             if (!app.environmentPrepared) {
@@ -781,6 +806,61 @@ openTerminal("gemini-api") }
                 )
             }
         }
+    }
+
+    if (settingsDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { settingsDialogOpen = false },
+            title = { Text("Configurações") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Tela e aparência", fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Tela cheia imersiva")
+                            Text(
+                                "Oculta a barra de status e a navegação para aproveitar toda a tela.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = immersiveFullscreen,
+                            onCheckedChange = { enabled ->
+                                immersiveFullscreen = enabled
+                                UiPreferences.setImmersiveEnabled(context, enabled)
+                                (context as? ComponentActivity)?.let { UiPreferences.applyTo(it) }
+                            }
+                        )
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    Text("Conta e conexão", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (apiKeySaved) "Chave da Gemini API configurada e protegida neste dispositivo."
+                        else "Nenhuma chave da Gemini API configurada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            settingsDialogOpen = false
+                            apiKeyInput = ""
+                            keyDialogOpen = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (apiKeySaved) "Gerenciar chave da API" else "Adicionar chave da API")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { settingsDialogOpen = false }) { Text("Concluir") }
+            }
+        )
     }
 
     if (pluginDialogOpen) {

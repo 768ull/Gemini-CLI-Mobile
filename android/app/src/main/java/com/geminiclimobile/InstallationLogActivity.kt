@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -28,9 +29,13 @@ import androidx.compose.ui.unit.sp
 class InstallationLogActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UiPreferences.applyTo(this)
         val app = application as GeminiMobileApp
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
+                var immersiveFullscreen by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(UiPreferences.isImmersiveEnabled(this@InstallationLogActivity))
+                }
                 val scrollState = rememberScrollState()
                 val logText = app.terminalExecutionLog
                 LaunchedEffect(logText.length) {
@@ -67,8 +72,20 @@ class InstallationLogActivity : ComponentActivity() {
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("Tela cheia", style = MaterialTheme.typography.labelMedium)
+                                Switch(
+                                    checked = immersiveFullscreen,
+                                    onCheckedChange = { enabled ->
+                                        immersiveFullscreen = enabled
+                                        UiPreferences.setImmersiveEnabled(this@InstallationLogActivity, enabled)
+                                        UiPreferences.applyTo(this@InstallationLogActivity)
+                                    }
+                                )
+                            }
                             Text(
                                 if (app.setupIsRunning) "Em execução"
                                 else if (app.setupError.isNotBlank()) "Interrompido"
@@ -99,5 +116,10 @@ class InstallationLogActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        UiPreferences.applyTo(this)
     }
 }

@@ -38,7 +38,7 @@ class TerminalActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        UiPreferences.applyTo(this)
 
         val app = application as GeminiMobileApp
         val command = intent.getStringExtra(EXTRA_COMMAND)
@@ -152,6 +152,11 @@ class TerminalActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        UiPreferences.applyTo(this)
     }
 
     override fun onDestroy() {
