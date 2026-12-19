@@ -259,6 +259,13 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     progress = { app.setupPercent / 100f },
                     modifier = Modifier.fillMaxWidth()
                 )
+                val completedTasks = app.setupTasks.count { it.status == "completed" }
+                val remainingTasks = app.setupTasks.size - completedTasks
+                Text(
+                    "$completedTasks de ${app.setupTasks.size} etapas concluídas • faltam $remainingTasks",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Text(app.setupCurrentStep, style = MaterialTheme.typography.bodyMedium)
                 app.setupTasks.forEach { task ->
                     Row(

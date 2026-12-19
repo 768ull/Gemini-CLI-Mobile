@@ -8,7 +8,9 @@ report_progress() {
 }
 
 echo "== Atualizando os pacotes Debian =="
+report_progress 23 base "Atualizando a lista de pacotes Debian"
 apt-get update
+report_progress 28 base "Lista de pacotes atualizada; instalando ferramentas Linux"
 apt-get install -y --no-install-recommends ca-certificates curl wget bash xz-utils tar gnupg git openssh-client build-essential cmake pkg-config python3 python3-venv
 report_progress 35 base "Pacotes base prontos; preparando Node.js 22 e npm"
 
@@ -22,6 +24,7 @@ if command -v node >/dev/null 2>&1; then
 fi
 
 if [ "$needs_node" -eq 1 ]; then
+  report_progress 40 node "Baixando e configurando o repositório Node.js 22"
   echo "== Instalando Node.js 22 LTS =="
   curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource_setup.sh
   bash /tmp/nodesource_setup.sh
@@ -34,6 +37,7 @@ report_progress 50 node "Node.js pronto; preparando GitHub CLI"
 
 echo "== Instalando GitHub CLI oficial, se necessário =="
 if ! command -v gh >/dev/null 2>&1; then
+  report_progress 55 github_cli "Baixando chave e repositório oficial do GitHub CLI"
   install -m 0755 -d /etc/apt/keyrings
   curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
   chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
@@ -48,6 +52,7 @@ report_progress 65 github_cli "GitHub CLI pronto; preparando Gemini CLI"
 if command -v gemini >/dev/null 2>&1; then
   echo "== Gemini CLI já está instalado =="
 else
+  report_progress 70 gemini_cli "Baixando e instalando o pacote oficial Gemini CLI"
   echo "== Instalando Gemini CLI oficial =="
   npm install --global @google/gemini-cli
 fi
@@ -56,6 +61,7 @@ report_progress 80 gemini_cli "Gemini CLI pronto; preparando Gemini API CLI"
 if command -v gemini-api >/dev/null 2>&1; then
   echo "== Gemini API CLI já está instalado =="
 else
+  report_progress 85 gemini_api "Baixando e instalando Gemini API CLI para ARM64"
   echo "== Instalando Gemini API CLI Linux ARM64 =="
   curl -fsSL https://raw.githubusercontent.com/google-gemini/gemini-api-cli/main/scripts/install.sh \
     -o /tmp/gemini-api-install.sh
