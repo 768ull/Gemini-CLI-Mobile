@@ -703,7 +703,7 @@ openTerminal("gemini-api") }
                                     text = { Text("📷  Câmera") },
                                     onClick = {
                                         attachmentMenuOpen = false
-                                        cameraPicker.launch()
+                                        cameraPicker.launch(null)
                                     },
                                     enabled = !sending
                                 )
