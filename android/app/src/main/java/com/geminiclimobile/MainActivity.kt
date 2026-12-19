@@ -92,12 +92,12 @@ class MainActivity : ComponentActivity() {
                     primaryContainer = Color(0xFF3B2B50),
                     onPrimaryContainer = Color(0xFFF0E5FF),
                     secondary = Color(UiPreferences.getAccentColor(this)),
-                    background = Color(0xFF0B0A10),
-                    surface = Color(0xFF17151E),
-                    surfaceVariant = Color(0xFF282530),
+                    background = Color(0xFF000000),
+                    surface = Color(0xFF101010),
+                    surfaceVariant = Color(0xFF202124),
                     onSurface = Color(0xFFF5F1FA),
                     onSurfaceVariant = Color(0xFFC1BACB),
-                    outline = Color(0xFF514B5D)
+                    outline = Color(0xFF3C4043)
                 )
             ) {
                 Surface(
@@ -748,7 +748,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                 onClick = {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
                                 }
-                            ) { Text("Obter chave no Google AI Studio") }
+                            ) { Text("🌐  Obter chave no Google AI Studio") }
                             Button(
                                 onClick = { saveApiKey() },
                                 modifier = Modifier.fillMaxWidth(),
@@ -964,7 +964,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                     enabled = !sending
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("▧  Fotos") },
+                                    text = { Text("🖼️  Fotos") },
                                     onClick = {
                                         attachmentMenuOpen = false
                                         photosPicker.launch(arrayOf("image/*"))
@@ -1027,7 +1027,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             },
                             enabled = !sending
                         ) {
-                            Text("🎙", fontSize = (20f * buttonScale).sp)
+                            Text("🎙️", fontSize = (20f * buttonScale).sp)
                         }
 
                         Button(

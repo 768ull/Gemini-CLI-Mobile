@@ -55,6 +55,12 @@ object GeminiApiClient {
         deepResearch: Boolean = false,
         onProgress: (String) -> Unit
     ): GeminiReply {
+        if ((webSearch || deepResearch) && attachments.isNotEmpty()) {
+            throw IllegalStateException(
+                "Para usar Pesquisa na Web ou Deep Research, envie a pergunta sem anexos. " +
+                    "Use o chat normal para enviar imagens, vídeos, documentos e instaladores."
+            )
+        }
         val uploaded = attachments.mapIndexed { index, attachment ->
             onProgress("Enviando arquivo ${index + 1} de ${attachments.size}: ${attachment.displayName}")
             uploadFile(context, apiKey, attachment)

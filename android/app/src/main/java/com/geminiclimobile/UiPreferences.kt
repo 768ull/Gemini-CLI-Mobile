@@ -39,7 +39,7 @@ object UiPreferences {
 
     fun getAccentName(context: Context): String {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_ACCENT_NAME, "purple") ?: "purple"
+            .getString(KEY_ACCENT_NAME, "blue") ?: "blue"
     }
 
     fun setAccentName(context: Context, name: String) {
@@ -52,10 +52,10 @@ object UiPreferences {
 
     fun getAccentColor(context: Context): Int {
         return when (getAccentName(context)) {
-            "blue" -> 0xFF8AB4F8.toInt()
+            "purple" -> 0xFFD0B4FF.toInt()
             "green" -> 0xFF91C9A7.toInt()
             "pink" -> 0xFFF0A6D8.toInt()
-            else -> 0xFFD0B4FF.toInt()
+            else -> 0xFF4285F4.toInt()
         }
     }
 
