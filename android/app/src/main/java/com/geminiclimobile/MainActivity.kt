@@ -103,7 +103,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var sending by remember { mutableStateOf(false) }
     var sendStatus by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
-    var drawerOpen by remember { mutableStateOf(false) }
+    val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
     var modelMenuOpen by remember { mutableStateOf(false) }
     var keyDialogOpen by remember { mutableStateOf(false) }
     var apiKeyInput by remember { mutableStateOf("") }
@@ -365,7 +365,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
     }
 
     ModalNavigationDrawer(
-        drawerContent = {
+        drawerState = drawerState,\n        drawerContent = {
             ModalDrawerSheet {
                 Column(
                     modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -378,7 +378,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     NavigationDrawerItem(
                         label = { Text("⚙  Configurações") },
                         selected = false,
-                        onClick = { drawerOpen = false; keyDialogOpen = true; apiKeyInput = "" }
+                        onClick = { keyDialogOpen = true; apiKeyInput = "" }
                     )
                     NavigationDrawerItem(
                         label = { Text("▣  Preparar ambiente e ferramentas") },
@@ -433,7 +433,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                TextButton(onClick = { drawerOpen = true }) { Text("☰") }
+                TextButton(onClick = { scope.launch { drawerState.open() } }) { Text("☰") }
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Gemini CLI Mobile", fontWeight = FontWeight.Bold)
                     Text(
@@ -702,8 +702,8 @@ private suspend fun runPrCli(
     onOutput: (String) -> Unit
 ): Int = withContext(Dispatchers.IO) {
     val launcher = ProotLauncher(app)
-    val session = if (direct) launcher.startCustomSession(args, rows = 30, cols = 100)
-    else launcher.runCommand(args, rows = 30, cols = 100)
+    val session = (if (direct) launcher.startCustomSession(args, rows = 30, cols = 100)
+    else launcher.runCommand(args, rows = 30, cols = 100))
         ?: throw IllegalStateException("Não foi possível iniciar a sessão PRoot.")
     val buffer = ByteArray(8192)
     try {

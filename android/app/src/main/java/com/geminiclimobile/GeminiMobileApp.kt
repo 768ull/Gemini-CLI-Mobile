@@ -26,7 +26,7 @@ class GeminiMobileApp : Application(), ProotHost {
         SetupTask("verify", "Verificação final dos componentes")
     )
 
-    var setupPercent by mutableStateOf(0)
+    var environmentPrepared by mutableStateOf(false)\n        private set\n\n    var setupPercent by mutableStateOf(0)
         private set
     var setupCurrentStep by mutableStateOf("Aguardando instalação")
         private set
