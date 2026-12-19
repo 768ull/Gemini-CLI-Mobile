@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -32,10 +33,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import id.or.oo.pr.engine.ProotLauncher
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -66,10 +65,23 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var linuxReady by remember { mutableStateOf(isDebianInstalled(app)) }
     var busy by remember { mutableStateOf(false) }
     var operation by remember { mutableStateOf("Pronto") }
-    var output by remember { mutableStateOf("") }
+    var markerBuffer by remember { mutableStateOf("") }
 
     fun appendOutput(chunk: String) {
-        output = (output + chunk).takeLast(MAX_OUTPUT_CHARS)
+        val lines = (markerBuffer + chunk).split("\n")
+        markerBuffer = lines.last()
+        lines.dropLast(1).forEach { rawLine ->
+            val line = rawLine.trimEnd("\r")
+            if (line.startsWith("__GEMINI_INSTALL_PROGRESS__|")) {
+                val parts = line.split("|", limit = 4)
+                if (parts.size == 4) {
+                    val percent = parts[1].toIntOrNull() ?: 0
+                    app.completeSetupStep(percent, parts[2], parts[3])
+                }
+            } else {
+                app.appendTerminalLog(rawLine + "\n")
+            }
+        }
     }
 
     fun openTerminal(command: String? = null) {
@@ -93,11 +105,14 @@ private fun HomeScreen(app: GeminiMobileApp) {
         if (busy || !app.bootstrapSucceeded) return
         busy = true
         operation = "Preparando $label"
-        output = ""
+        markerBuffer = ""
+        app.beginSetup(label)
 
         scope.launch {
             try {
                 if (!isDebianInstalled(app)) {
+                    app.setSetupStage("debian", "Baixando e instalando Debian ARM64")
+                    app.appendTerminalLog("> pr-cli install debian\n")
                     operation = "Instalando Debian ARM64 automaticamente"
                     val linuxCode = runPrCli(
                         app = app,
@@ -114,21 +129,26 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     throw IllegalStateException("O ambiente Debian não foi encontrado após a instalação.")
                 }
 
+                app.completeSetupStep(20, "debian", "Debian ARM64 instalado")
                 val prCli = File(app.prefixDir, "bin/pr-cli").absolutePath
                 val loginPrefix = listOf(
                     prCli, "login", "debian", "--user", "root", "--",
                     "/bin/bash", "-lc"
                 )
-                operation = "Verificando os CLIs instalados"
+                app.setSetupStage("base", "Verificando pacotes e ferramentas de programação")
+                operation = "Verificando as ferramentas instaladas"
+                app.appendTerminalLog("> Verificando Node.js, Git, SSH, Python, CMake e CLIs oficiais\n")
                 val checkCode = runPrCli(
                     app = app,
-                    args = loginPrefix + "command -v gemini >/dev/null 2>&1 && command -v gemini-api >/dev/null 2>&1 && command -v git >/dev/null 2>&1 && command -v gh >/dev/null 2>&1",
+                    args = loginPrefix + "command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 && command -v gemini >/dev/null 2>&1 && command -v gemini-api >/dev/null 2>&1 && command -v git >/dev/null 2>&1 && command -v gh >/dev/null 2>&1 && command -v ssh >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && command -v cmake >/dev/null 2>&1 && command -v cc >/dev/null 2>&1 && command -v make >/dev/null 2>&1",
                     direct = true,
                     onOutput = ::appendOutput
                 )
 
                 if (checkCode != 0) {
-                    operation = "Instalando Node.js e os CLIs oficiais automaticamente"
+                    app.setSetupStage("base", "Instalando pacotes Linux e ferramentas de programação")
+                    operation = "Instalando ferramentas Linux e CLIs oficiais"
+                    app.appendTerminalLog("> bash install-gemini-tools.sh\n")
                     val installScript = context.assets.open("install-gemini-tools.sh")
                         .bufferedReader()
                         .use { it.readText() }
@@ -143,10 +163,17 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     }
                 }
 
+                if (checkCode == 0) {
+                    app.completeSetup()
+                    app.appendTerminalLog("Os componentes já estavam instalados; nenhuma reinstalação foi necessária.\n")
+                } else {
+                    app.completeSetup()
+                }
                 operation = "Abrindo $label"
                 openTerminal(command)
             } catch (error: Exception) {
-                appendOutput("\n\n[erro: ${error.message ?: error.javaClass.simpleName}]")
+                val message = error.message ?: error.javaClass.simpleName
+                app.failSetup(message)
                 operation = "Não foi possível abrir $label"
                 linuxReady = isDebianInstalled(app)
             } finally {
@@ -157,6 +184,9 @@ private fun HomeScreen(app: GeminiMobileApp) {
 
     LaunchedEffect(Unit) {
         linuxReady = isDebianInstalled(app)
+        if (linuxReady && app.setupPercent == 0) {
+            app.completeSetupStep(20, "debian", "Debian ARM64 já estava instalado")
+        }
     }
 
     Column(
@@ -212,17 +242,68 @@ private fun HomeScreen(app: GeminiMobileApp) {
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Preparação automática", fontWeight = FontWeight.SemiBold)
-                Text(
-                    "No primeiro toque, o aplicativo prepara Debian ARM64, Node.js 22, Gemini CLI, Gemini API CLI, Git, GitHub CLI, SSH, Python e ferramentas de compilação que estiverem faltando.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Preparação do ambiente", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "${app.setupPercent}%",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { app.setupPercent / 100f },
+                    modifier = Modifier.fillMaxWidth()
                 )
+                Text(app.setupCurrentStep, style = MaterialTheme.typography.bodyMedium)
+                app.setupTasks.forEach { task ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                when (task.status) {
+                                    "completed" -> "✓"
+                                    "running" -> "●"
+                                    "failed" -> "✕"
+                                    else -> "○"
+                                },
+                                color = when (task.status) {
+                                    "completed" -> MaterialTheme.colorScheme.primary
+                                    "failed" -> MaterialTheme.colorScheme.error
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                            Text(task.title, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(
+                            when (task.status) {
+                                "completed" -> "Concluído"
+                                "running" -> "Em andamento"
+                                "failed" -> "Falhou"
+                                else -> "Pendente"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (app.setupError.isNotBlank()) {
+                    Text(
+                        app.setupError,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
 
@@ -273,6 +354,28 @@ private fun HomeScreen(app: GeminiMobileApp) {
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Execução do Terminal em Tempo Real", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Abra uma tela separada para acompanhar os comandos executados, as mensagens dos instaladores e toda a saída em tempo real.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(Intent(context, InstallationLogActivity::class.java))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Abrir execução do terminal")
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Conexões oficiais", fontWeight = FontWeight.SemiBold)
                 Text("Acesse os serviços oficiais diretamente. Se o aplicativo Android já estiver instalado, ele será aberto; caso contrário, a página oficial da Play Store será mostrada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -298,25 +401,6 @@ private fun HomeScreen(app: GeminiMobileApp) {
             Text(operation, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        if (output.isNotBlank()) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp)
-                ) {
-                    Text("Saída do processo", fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = output,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
 
         Text(
             "A instalação e a abertura são automáticas. Na primeira utilização, o Gemini CLI pode solicitar login com sua conta Google; o Gemini API CLI pode solicitar uma chave da Gemini API.",
@@ -370,5 +454,4 @@ private fun isDebianInstalled(app: GeminiMobileApp): Boolean {
     return modern.isDirectory || legacy.isDirectory
 }
 
-private const val MAX_OUTPUT_CHARS = 16000
 const val EXTRA_COMMAND = "com.geminiclimobile.extra.COMMAND"
