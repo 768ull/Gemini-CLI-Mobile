@@ -750,4 +750,4 @@ private fun isDebianInstalled(app: GeminiMobileApp): Boolean {
         File(app.prefixDir, "var/lib/pr/installed-rootfs/debian").isDirectory
 }
 
-private const val EXTRA_COMMAND = "com.geminiclimobile.extra.COMMAND"
+const val EXTRA_COMMAND = "com.geminiclimobile.extra.COMMAND"
