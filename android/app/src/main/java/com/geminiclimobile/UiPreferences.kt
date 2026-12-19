@@ -9,6 +9,7 @@ import androidx.core.view.WindowCompat
 object UiPreferences {
     private const val PREFS = "gemini_ui_preferences"
     private const val KEY_IMMERSIVE = "immersive_fullscreen"
+    private const val KEY_BUTTON_SCALE = "button_scale"
 
     fun isImmersiveEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -19,6 +20,19 @@ object UiPreferences {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_IMMERSIVE, enabled)
+            .apply()
+    }
+
+    fun getButtonScale(context: Context): Float {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getFloat(KEY_BUTTON_SCALE, 1.0f)
+            .coerceIn(0.8f, 1.3f)
+    }
+
+    fun setButtonScale(context: Context, scale: Float) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_BUTTON_SCALE, scale.coerceIn(0.8f, 1.3f))
             .apply()
     }
 
