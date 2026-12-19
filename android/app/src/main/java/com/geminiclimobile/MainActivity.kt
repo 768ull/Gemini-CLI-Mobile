@@ -617,7 +617,7 @@ openTerminal("gemini-api") }
                             Text("Olá! Como posso ajudar?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Text("Envie uma mensagem ou anexe imagens, vídeos, áudio e documentos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (!apiKeySaved) {
-                                OutlinedButton(onClick = { keyDialogOpen = true }) { Text("Adicionar chave da API") }
+                                OutlinedButton(onClick = { settingsDialogOpen = true }) { Text("Abrir configurações") }
                             }
                         }
                     }
