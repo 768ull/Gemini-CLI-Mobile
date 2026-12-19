@@ -23,21 +23,32 @@ object GeminiApiClient {
     private const val FILE_EXPIRATION_MS = 48L * 60L * 60L * 1000L
 
     fun listModels(apiKey: String): List<String> {
+        val preferredFreeModels = listOf(
+            "gemini-4-hydrogen",
+            "gemini-helium",
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite"
+        )
         val connection = openConnection("$API_BASE/models", "GET", apiKey)
         try {
             val body = readResponse(connection)
             val array = JSONObject(body).optJSONArray("models") ?: JSONArray()
-            return buildList {
+            val listed = buildSet {
                 for (i in 0 until array.length()) {
-                    val model = array.getJSONObject(i)
-                    val methods = model.optJSONArray("supportedGenerationMethods") ?: JSONArray()
-                    val supportsGenerate = (0 until methods.length()).any {
-                        methods.optString(it) == "generateContent"
-                    }
+                    val model = array.optJSONObject(i) ?: continue
                     val name = model.optString("name").removePrefix("models/")
-                    if (supportsGenerate && name.startsWith("gemini-")) add(name)
+                    if (name.startsWith("gemini-")) add(name)
                 }
-            }.distinct().sortedWith(compareBy<String>({ !it.contains("flash") }, { it }))
+            }
+            // Interactions-only / newly migrated models must not be hidden merely because
+            // models.list omits generateContent from supportedGenerationMethods.
+            val supported = (preferredFreeModels.filter { it in listed } + preferredFreeModels)
+                .distinct()
+            val dynamicFreeOrLegacy = listed.filter { name ->
+                name in preferredFreeModels || name == "gemini-3.6-flash" || name == "gemini-3.1-pro-preview"
+            }
+            return (supported + dynamicFreeOrLegacy).distinct()
+                .sortedBy { preferredFreeModels.indexOf(it).let { index -> if (index < 0) 99 else index } }
         } finally {
             connection.disconnect()
         }
@@ -58,120 +69,128 @@ object GeminiApiClient {
         if ((webSearch || deepResearch) && attachments.isNotEmpty()) {
             throw IllegalStateException(
                 "Para usar Pesquisa na Web ou Deep Research, envie a pergunta sem anexos. " +
-                    "Use o chat normal para enviar imagens, vídeos, documentos e instaladores."
+                    "Use o chat normal para enviar imagens, vídeos e documentos."
             )
         }
+
         val uploaded = attachments.mapIndexed { index, attachment ->
             onProgress("Enviando arquivo ${index + 1} de ${attachments.size}: ${attachment.displayName}")
             uploadFile(context, apiKey, attachment)
         }
 
-        if (webSearch || deepResearch) {
+        if (deepResearch) {
             val fullPrompt = buildString {
                 history.forEach { message ->
                     append(if (message.role == "model") "Gemini: " else "Usuário: ")
                     append(message.text)
-                    append("\\n\\n")
+                    append("\n\n")
                 }
                 append(prompt)
-                if (uploaded.isNotEmpty()) {
-                    append("\\n\\nArquivos anexados: ")
-                    append(uploaded.joinToString(", ") { it.displayName })
-                    append(". Considere esses arquivos na resposta se o serviço conseguir interpretar o formato enviado.")
-                }
             }
             val answer = runInteraction(
                 apiKey = apiKey,
-                model = if (deepResearch) model else "gemini-3.8-flash",
+                model = model,
                 input = fullPrompt,
-                deepResearch = deepResearch,
+                deepResearch = true,
+                webSearch = false,
+                thinkingMode = false,
                 onProgress = onProgress
             )
-            onProgress("Resposta recebida")
+            onProgress("Pesquisa profunda concluída")
             return GeminiReply(answer, uploaded)
         }
 
-        val contents = JSONArray()
-        history.forEach { message -> contents.put(messageToJson(message)) }
-
-        val currentParts = JSONArray()
-        if (prompt.isNotBlank()) currentParts.put(JSONObject().put("text", prompt))
-        uploaded.forEach { file ->
-            currentParts.put(
-                JSONObject().put(
-                    "fileData",
+        val inputParts = JSONArray()
+        history.forEach { message ->
+            if (message.text.isNotBlank()) {
+                inputParts.put(
                     JSONObject()
-                        .put("mimeType", file.mimeType)
-                        .put("fileUri", file.uri)
-                )
-            )
-        }
-        if (currentParts.length() == 0) {
-            currentParts.put(JSONObject().put("text", "Analise os arquivos anexados."))
-        }
-        contents.put(
-            JSONObject()
-                .put("role", "user")
-                .put("parts", currentParts)
-        )
-
-        onProgress("Enviando mensagem para o modelo $model")
-        val request = JSONObject().put("contents", contents)
-        if (thinkingMode) {
-            val thinkingConfig = when {
-                model.startsWith("gemini-2.5") ->
-                    JSONObject().put("thinkingBudget", -1)
-                model.startsWith("gemini-3") ->
-                    JSONObject().put("thinkingLevel", "HIGH")
-                else -> null
-            }
-            if (thinkingConfig != null) {
-                request.put(
-                    "generationConfig",
-                    JSONObject().put("thinkingConfig", thinkingConfig)
+                        .put("type", "text")
+                        .put(
+                            "text",
+                            (if (message.role == "model") "Gemini: " else "Usuário: ") + message.text
+                        )
                 )
             }
-        }
-        val requestBody = request.toString()
-        val connection = openConnection("$API_BASE/models/$model:generateContent", "POST", apiKey)
-        try {
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.doOutput = true
-            connection.outputStream.use { output ->
-                BufferedOutputStream(output).use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
-            }
-            val response = JSONObject(readResponse(connection))
-            val candidates = response.optJSONArray("candidates")
-            if (candidates == null || candidates.length() == 0) {
-                throw IllegalStateException("O Gemini não retornou uma resposta. Verifique o modelo, a chave e os limites da API.")
-            }
-            val parts = candidates.getJSONObject(0)
-                .optJSONObject("content")
-                ?.optJSONArray("parts") ?: JSONArray()
-            val answer = buildString {
-                for (i in 0 until parts.length()) {
-                    val text = parts.optJSONObject(i)?.optString("text").orEmpty()
-                    if (text.isNotBlank()) {
-                        if (isNotEmpty()) append("\n")
-                        append(text)
-                    }
+            message.files.forEach { file ->
+                if (file.uri.isNotBlank() &&
+                    System.currentTimeMillis() - file.uploadedAt < FILE_EXPIRATION_MS
+                ) {
+                    interactionFilePart(file)?.let { inputParts.put(it) }
                 }
-            }.trim()
-            if (answer.isBlank()) {
-                throw IllegalStateException("O modelo terminou sem retornar texto. Tente outra mensagem ou outro modelo.")
             }
-            onProgress("Resposta recebida")
-            return GeminiReply(answer, uploaded)
-        } finally {
-            connection.disconnect()
         }
+
+        if (prompt.isNotBlank()) {
+            inputParts.put(JSONObject().put("type", "text").put("text", prompt))
+        }
+        uploaded.forEach { file ->
+            val part = interactionFilePart(file)
+            if (part != null) {
+                inputParts.put(part)
+            } else {
+                inputParts.put(
+                    JSONObject().put(
+                        "type",
+                        "text"
+                    ).put(
+                        "text",
+                        "Arquivo anexado: ${file.displayName} (MIME ${file.mimeType}). " +
+                            "O formato foi recebido, mas não é um tipo de mídia/documento que o modelo consiga interpretar diretamente."
+                    )
+                )
+            }
+        }
+        if (inputParts.length() == 0) {
+            inputParts.put(JSONObject().put("type", "text").put("text", "Analise a solicitação do usuário."))
+        }
+
+        onProgress(
+            when {
+                webSearch -> "Pesquisando na Web com o modelo $model..."
+                else -> "Conversando com $model pela Interactions API..."
+            }
+        )
+        val answer = runInteraction(
+            apiKey = apiKey,
+            model = model,
+            input = inputParts,
+            deepResearch = false,
+            webSearch = webSearch,
+            thinkingMode = thinkingMode,
+            onProgress = onProgress
+        )
+        onProgress("Resposta recebida")
+        return GeminiReply(answer, uploaded)
+    }
+
+    private fun interactionFilePart(file: GeminiFileRef): JSONObject? {
+        val mime = file.mimeType.lowercase()
+        val contentType = when {
+            mime.startsWith("image/") -> "image"
+            mime.startsWith("audio/") -> "audio"
+            mime.startsWith("video/") -> "video"
+            mime == "application/pdf" ||
+                mime.contains("word") ||
+                mime.contains("powerpoint") ||
+                mime.contains("excel") ||
+                mime.contains("opendocument") -> "document"
+            else -> null
+        } ?: return null
+
+        return JSONObject()
+            .put("type", contentType)
+            .put("uri", file.uri)
+            .put("mime_type", file.mimeType)
     }
 
     private fun runInteraction(
         apiKey: String,
         model: String,
-        input: String,
+        input: Any,
         deepResearch: Boolean,
+        webSearch: Boolean,
+        thinkingMode: Boolean,
         onProgress: (String) -> Unit
     ): String {
         val request = if (deepResearch) {
@@ -183,19 +202,32 @@ object GeminiApiClient {
             JSONObject()
                 .put("model", model)
                 .put("input", input)
-                .put(
-                    "tools",
-                    JSONArray().put(JSONObject().put("type", "google_search"))
-                )
+                // The local chat history is sent by the app; avoid storing a second copy
+                // of regular chat turns in the Google project interaction log.
+                .put("store", false)
+                .apply {
+                    if (webSearch) {
+                        put("tools", JSONArray().put(JSONObject().put("type", "google_search")))
+                    }
+                    if (thinkingMode) {
+                        put(
+                            "generation_config",
+                            JSONObject().put("thinking_level", "high")
+                        )
+                    }
+                }
         }
 
         onProgress(
-            if (deepResearch) "Iniciando Deep Research com o agente oficial do Gemini..."
-            else "Pesquisando na Web com a Pesquisa Google..."
+            when {
+                deepResearch -> "Iniciando o agente oficial Deep Research..."
+                webSearch -> "Pesquisando na Web com Google Search..."
+                else -> "Enviando a conversa para a Interactions API..."
+            }
         )
         val create = openConnection("$API_BASE/interactions", "POST", apiKey)
-        val interactionId: String
         var state: JSONObject
+        val interactionId: String
         try {
             create.setRequestProperty("Api-Revision", "2026-05-20")
             create.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -205,32 +237,35 @@ object GeminiApiClient {
             }
             state = JSONObject(readResponse(create))
             interactionId = state.optString("id")
-            if (interactionId.isBlank()) {
-                throw IllegalStateException("A API do Gemini não retornou o identificador da pesquisa.")
+            if (interactionId.isBlank() && state.optString("status") != "completed") {
+                throw IllegalStateException("A API do Gemini não retornou o identificador da interação.")
             }
         } finally {
             create.disconnect()
+        }
+
+        if (state.optString("status") == "completed") return interactionOutput(state)
+        if (state.optString("status") == "failed") {
+            throw interactionFailure(state)
         }
 
         val maxPolls = if (deepResearch) 360 else 45
         for (poll in 0 until maxPolls) {
             val status = state.optString("status")
             if (status == "completed") return interactionOutput(state)
-            if (status == "failed") {
-                val error = state.optJSONObject("error")?.optString("message")
-                    ?: state.optJSONArray("errors")?.optJSONObject(0)?.optString("message")
-                    ?: "O serviço de pesquisa encerrou com falha."
-                throw IllegalStateException(error)
-            }
+            if (status == "failed") throw interactionFailure(state)
 
             if (status != "in_progress" && status.isNotBlank()) {
-                throw IllegalStateException("Estado inesperado da pesquisa: $status")
+                throw IllegalStateException("Estado inesperado da interação: $status")
             }
             onProgress(
-                if (deepResearch) "Deep Research trabalhando: etapa ${poll + 1}..."
-                else "Aguardando os resultados da pesquisa na Web..."
+                when {
+                    deepResearch -> "Deep Research trabalhando: etapa ${poll + 1}..."
+                    webSearch -> "Aguardando os resultados da pesquisa na Web..."
+                    else -> "O modelo está preparando a resposta..."
+                }
             )
-            Thread.sleep(if (deepResearch) 5_000 else 2_000)
+            Thread.sleep(if (deepResearch) 5_000 else 1_500)
 
             val pollConnection = openConnection("$API_BASE/interactions/$interactionId", "GET", apiKey)
             try {
@@ -242,8 +277,15 @@ object GeminiApiClient {
         }
         throw IllegalStateException(
             if (deepResearch) "A pesquisa profunda continua processando. Tente novamente mais tarde."
-            else "A pesquisa na Web demorou demais para responder."
+            else "O Gemini demorou demais para responder. Tente novamente."
         )
+    }
+
+    private fun interactionFailure(response: JSONObject): IllegalStateException {
+        val error = response.optJSONObject("error")?.optString("message")
+            ?: response.optJSONArray("errors")?.optJSONObject(0)?.optString("message")
+            ?: "O serviço Gemini encerrou a interação com falha."
+        return IllegalStateException(error)
     }
 
     private fun interactionOutput(response: JSONObject): String {
@@ -251,6 +293,12 @@ object GeminiApiClient {
         if (directOutput.isNotBlank()) return directOutput
 
         val collected = mutableListOf<String>()
+        val outputs = response.optJSONArray("outputs") ?: JSONArray()
+        for (i in 0 until outputs.length()) {
+            val block = outputs.optJSONObject(i) ?: continue
+            val value = block.optString("text").trim()
+            if (value.isNotBlank()) collected += value
+        }
         val steps = response.optJSONArray("steps") ?: JSONArray()
         val citations = linkedMapOf<String, String>()
         for (i in 0 until steps.length()) {

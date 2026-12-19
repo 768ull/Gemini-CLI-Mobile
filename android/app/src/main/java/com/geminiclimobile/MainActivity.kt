@@ -126,7 +126,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var activeConversationId by remember { mutableStateOf(conversations.first().id) }
     var temporaryChat by remember { mutableStateOf(false) }
     var temporaryConversation by remember { mutableStateOf<ChatConversation?>(null) }
-    var selectedModel by remember { mutableStateOf("gemini-2.5-flash") }
+    var selectedModel by remember { mutableStateOf("gemini-4-hydrogen") }
     var availableModels by remember { mutableStateOf(emptyList<String>()) }
     var modelStatus by remember { mutableStateOf("Adicione uma chave de API para carregar os modelos") }
     var composer by remember { mutableStateOf("") }
@@ -214,7 +214,10 @@ private fun HomeScreen(app: GeminiMobileApp) {
             try {
                 val models = withContext(Dispatchers.IO) { GeminiApiClient.listModels(apiKey) }
                 availableModels = models
-                if (models.isNotEmpty() && selectedModel !in models) selectedModel = models.first()
+                if (selectedModel !in models) {
+                    selectedModel = listOf("gemini-4-hydrogen", "gemini-helium", "gemini-3.8-flash")
+                        .firstOrNull { it in models } ?: models.firstOrNull() ?: "gemini-4-hydrogen"
+                }
                 modelStatus = if (models.isEmpty()) "Nenhum modelo compatível foi encontrado para esta chave."
                     else "${models.size} modelos disponíveis"
             } catch (error: Exception) {
@@ -1019,7 +1022,9 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                         attachmentMenuOpen = false
                                     },
                                     enabled = selectedModel.startsWith("gemini-2.5") ||
-                                        selectedModel.startsWith("gemini-3")
+                                        selectedModel.startsWith("gemini-3") ||
+                                        selectedModel == "gemini-4-hydrogen" ||
+                                        selectedModel == "gemini-helium"
                                 )
                             }
                         }
