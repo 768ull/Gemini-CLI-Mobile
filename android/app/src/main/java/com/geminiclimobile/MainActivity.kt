@@ -1002,7 +1002,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                 )
                                 DropdownMenuItem(
                                     text = {
-                                        Text(if (thinkingMode) "✓  Pensar mais" else "◉  Pensar mais")
+                                        Text(if (thinkingMode) "🧠  Pensar mais (ativado)" else "🧠  Pensar mais")
                                     },
                                     onClick = {
                                         thinkingMode = !thinkingMode
@@ -1142,6 +1142,11 @@ private fun describeFile(context: android.content.Context, uri: Uri): PendingCha
             if (nameIndex >= 0) name = cursor.getString(nameIndex) ?: name
             if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
         }
+    }
+    if (size <= 0L) {
+        size = runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        }.getOrDefault(-1L)
     }
     if (size <= 0L) return null
     return PendingChatFile(uri, name, mimeType, size)

@@ -76,7 +76,7 @@ object GeminiApiClient {
             }
             val answer = runInteraction(
                 apiKey = apiKey,
-                model = model,
+                model = if (deepResearch) model else "gemini-3.8-flash",
                 input = fullPrompt,
                 deepResearch = deepResearch,
                 onProgress = onProgress
