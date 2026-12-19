@@ -2,6 +2,7 @@ package com.geminiclimobile
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +32,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -105,6 +110,9 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var notice by remember { mutableStateOf("") }
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
     var modelMenuOpen by remember { mutableStateOf(false) }
+    var attachmentMenuOpen by remember { mutableStateOf(false) }
+    var pluginDialogOpen by remember { mutableStateOf(false) }
+    var thinkingMode by remember { mutableStateOf(false) }
     var keyDialogOpen by remember { mutableStateOf(false) }
     var apiKeyInput by remember { mutableStateOf("") }
     var apiKeySaved by remember { mutableStateOf(SecureApiKeyStore.hasKey(context)) }
@@ -236,6 +244,40 @@ private fun HomeScreen(app: GeminiMobileApp) {
         if (uris.isNotEmpty() && newFiles.isEmpty()) notice = "Não foi possível ler os arquivos selecionados."
     }
 
+    val photosPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val newFiles = uris.mapNotNull { uri -> describeFile(context, uri) }
+        pendingFiles = (pendingFiles + newFiles).distinctBy { it.uri }.take(8)
+        if (uris.isNotEmpty() && newFiles.isEmpty()) notice = "Não foi possível carregar as fotos selecionadas."
+    }
+
+    val cameraPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            runCatching {
+                val imageFile = File(context.cacheDir, "gemini-camera-${System.currentTimeMillis()}.jpg")
+                imageFile.outputStream().use { output ->
+                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)) {
+                        throw IllegalStateException("Não foi possível salvar a foto capturada.")
+                    }
+                }
+                PendingChatFile(
+                    uri = Uri.fromFile(imageFile),
+                    displayName = imageFile.name,
+                    mimeType = "image/jpeg",
+                    sizeBytes = imageFile.length()
+                )
+            }.onSuccess { file ->
+                pendingFiles = (pendingFiles + file).distinctBy { it.uri }.take(8)
+                notice = "Foto adicionada à mensagem."
+            }.onFailure { error ->
+                notice = error.message ?: "Não foi possível adicionar a foto."
+            }
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose { speechRecognizer?.destroy() }
     }
@@ -281,7 +323,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         model = selectedModel,
                         history = conversationBeforeSend.messages,
                         prompt = prompt,
-                        attachments = outgoingFiles
+                        attachments = outgoingFiles,
+                        thinkingMode = thinkingMode
                     ) { stage ->
                         sendStatus = stage
                     }
@@ -514,7 +557,13 @@ openTerminal("gemini-api") }
                         availableModels.forEach { model ->
                             DropdownMenuItem(
                                 text = { Text(model) },
-                                onClick = { selectedModel = model; modelMenuOpen = false }
+                                onClick = {
+                                    selectedModel = model
+                                    modelMenuOpen = false
+                                    if (!model.startsWith("gemini-2.5") && !model.startsWith("gemini-3")) {
+                                        thinkingMode = false
+                                    }
+                                }
                             )
                         }
                     }
@@ -580,53 +629,182 @@ openTerminal("gemini-api") }
                 }
             }
 
-            if (pendingFiles.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    pendingFiles.forEach { file ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("📎 ${file.displayName}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                            TextButton(onClick = { pendingFiles = pendingFiles.filterNot { it.uri == file.uri } }) { Text("Remover") }
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (pendingFiles.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            pendingFiles.forEach { file ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "📎 ${file.displayName}",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1
+                                    )
+                                    TextButton(
+                                        onClick = { pendingFiles = pendingFiles.filterNot { it.uri == file.uri } },
+                                        enabled = !sending
+                                    ) { Text("×") }
+                                }
+                            }
+                        }
+                    }
+
+                    if (thinkingMode) {
+                        Text(
+                            "◉ Pensar mais ativado",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp, max = 124.dp)) {
+                        if (composer.isEmpty()) {
+                            Text(
+                                "Digite uma mensagem...",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                        BasicTextField(
+                            value = composer,
+                            onValueChange = { composer = it },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp, max = 124.dp),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            enabled = !sending
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box {
+                            TextButton(
+                                onClick = { attachmentMenuOpen = true },
+                                enabled = !sending
+                            ) {
+                                Text("＋", fontSize = 30.sp, fontWeight = FontWeight.Light)
+                            }
+                            DropdownMenu(
+                                expanded = attachmentMenuOpen,
+                                onDismissRequest = { attachmentMenuOpen = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("📷  Câmera") },
+                                    onClick = {
+                                        attachmentMenuOpen = false
+                                        cameraPicker.launch()
+                                    },
+                                    enabled = !sending
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("▧  Fotos") },
+                                    onClick = {
+                                        attachmentMenuOpen = false
+                                        photosPicker.launch(arrayOf("image/*"))
+                                    },
+                                    enabled = !sending
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("📎  Arquivos") },
+                                    onClick = {
+                                        attachmentMenuOpen = false
+                                        filePicker.launch(arrayOf("*/*"))
+                                    },
+                                    enabled = !sending
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("◈  Plugins") },
+                                    onClick = {
+                                        attachmentMenuOpen = false
+                                        pluginDialogOpen = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(if (thinkingMode) "✓  Pensar mais" else "◉  Pensar mais")
+                                    },
+                                    onClick = {
+                                        thinkingMode = !thinkingMode
+                                        attachmentMenuOpen = false
+                                    },
+                                    enabled = selectedModel.startsWith("gemini-2.5") ||
+                                        selectedModel.startsWith("gemini-3")
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        TextButton(
+                            onClick = {
+                                val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+                                if (permission == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                    startSpeechRecognition()
+                                } else {
+                                    microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
+                            enabled = !sending
+                        ) {
+                            Text("🎙", fontSize = 22.sp)
+                        }
+
+                        Button(
+                            onClick = { sendMessage() },
+                            modifier = Modifier.size(46.dp),
+                            shape = CircleShape,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                            enabled = !sending && (composer.isNotBlank() || pendingFiles.isNotEmpty())
+                        ) {
+                            Text(if (sending) "…" else "↑", fontSize = 24.sp)
                         }
                     }
                 }
             }
 
-            OutlinedTextField(
-                value = composer,
-                onValueChange = { composer = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Digite uma mensagem...") },
-                minLines = 1,
-                maxLines = 4
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }, enabled = !sending) { Text("＋ Anexar") }
-                    TextButton(
-                        onClick = {
-                            val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
-                            if (permission == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                startSpeechRecognition()
-                            } else {
-                                microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-                            }
-                        },
-                        enabled = !sending
-                    ) { Text("🎙") }
-                }
-                Button(
-                    onClick = { sendMessage() },
-                    enabled = !sending && (composer.isNotBlank() || pendingFiles.isNotEmpty())
-                ) { Text(if (sending) "Enviando..." else "Enviar  ➤") }
-            }
             if (notice.isNotBlank()) {
-                Text(notice, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    notice,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
+    }
+
+    if (pluginDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { pluginDialogOpen = false },
+            title = { Text("Plugins e ferramentas") },
+            text = {
+                Text(
+                    "As ferramentas de programação ficam no menu lateral: Terminal Linux, GitHub CLI e Gemini CLI. " +
+                        "Plugins externos para uso direto dentro das mensagens ainda não estão conectados."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pluginDialogOpen = false
+                        openTerminal("gh")
+                    }
+                ) { Text("Abrir GitHub CLI") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pluginDialogOpen = false }) { Text("Fechar") }
+            }
+        )
     }
 
     if (keyDialogOpen) {

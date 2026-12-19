@@ -50,6 +50,7 @@ object GeminiApiClient {
         history: List<ChatMessage>,
         prompt: String,
         attachments: List<PendingChatFile>,
+        thinkingMode: Boolean = false,
         onProgress: (String) -> Unit
     ): GeminiReply {
         val uploaded = attachments.mapIndexed { index, attachment ->
@@ -82,7 +83,23 @@ object GeminiApiClient {
         )
 
         onProgress("Enviando mensagem para o modelo $model")
-        val requestBody = JSONObject().put("contents", contents).toString()
+        val request = JSONObject().put("contents", contents)
+        if (thinkingMode) {
+            val thinkingConfig = when {
+                model.startsWith("gemini-2.5") ->
+                    JSONObject().put("thinkingBudget", -1)
+                model.startsWith("gemini-3") ->
+                    JSONObject().put("thinkingLevel", "HIGH")
+                else -> null
+            }
+            if (thinkingConfig != null) {
+                request.put(
+                    "generationConfig",
+                    JSONObject().put("thinkingConfig", thinkingConfig)
+                )
+            }
+        }
+        val requestBody = request.toString()
         val connection = openConnection("$API_BASE/models/$model:generateContent", "POST", apiKey)
         try {
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
