@@ -384,13 +384,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         selected = false,
                         onClick = { scope.launch { drawerState.close() }; keyDialogOpen = true; apiKeyInput = "" }
                     )
-                    NavigationDrawerItem(
-                        label = { Text("▣  Preparar ambiente e ferramentas") },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }
-prepareEnvironment() }
-                    )
-                    NavigationDrawerItem(
+NavigationDrawerItem(
                         label = { Text("⌁  Execução do Terminal em Tempo Real") },
                         selected = false,
                         onClick = {
