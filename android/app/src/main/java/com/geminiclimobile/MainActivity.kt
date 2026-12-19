@@ -547,7 +547,17 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         }
                     )
                     NavigationDrawerItem(
-                        label = { Text("⬆️  Atualizar aplicativo") },
+                        label = { Text("✨  Fazer upgrade") },
+                        selected = false,
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://one.google.com/about/google-ai-plans/"))
+                            )
+                        }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("⬆️  Atualizar APK") },
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
