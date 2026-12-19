@@ -87,11 +87,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = androidx.compose.material3.darkColorScheme(
-                    primary = Color(0xFFD0B4FF),
+                    primary = Color(UiPreferences.getAccentColor(this)),
                     onPrimary = Color(0xFF2A1744),
                     primaryContainer = Color(0xFF3B2B50),
                     onPrimaryContainer = Color(0xFFF0E5FF),
-                    secondary = Color(0xFFB5A2D6),
+                    secondary = Color(UiPreferences.getAccentColor(this)),
                     background = Color(0xFF0B0A10),
                     surface = Color(0xFF17151E),
                     surfaceVariant = Color(0xFF282530),
@@ -124,6 +124,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
         mutableStateOf(ChatHistoryStore.load(context).ifEmpty { listOf(ChatConversation()) })
     }
     var activeConversationId by remember { mutableStateOf(conversations.first().id) }
+    var temporaryChat by remember { mutableStateOf(false) }
+    var temporaryConversation by remember { mutableStateOf<ChatConversation?>(null) }
     var selectedModel by remember { mutableStateOf("gemini-2.5-flash") }
     var availableModels by remember { mutableStateOf(emptyList<String>()) }
     var modelStatus by remember { mutableStateOf("Adicione uma chave de API para carregar os modelos") }
@@ -135,36 +137,66 @@ private fun HomeScreen(app: GeminiMobileApp) {
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
     var modelMenuOpen by remember { mutableStateOf(false) }
     var attachmentMenuOpen by remember { mutableStateOf(false) }
-    var pluginDialogOpen by remember { mutableStateOf(false) }
     var settingsPageOpen by remember { mutableStateOf(false) }
+    var libraryPageOpen by remember { mutableStateOf(false) }
+    var personalizePageOpen by remember { mutableStateOf(false) }
+    var drawerSearchOpen by remember { mutableStateOf(false) }
+    var drawerSearchText by remember { mutableStateOf("") }
+    var librarySearch by remember { mutableStateOf("") }
     var keySettingsStatus by remember { mutableStateOf("") }
     var buttonScale by remember { mutableStateOf(UiPreferences.getButtonScale(context)) }
     var immersiveFullscreen by remember { mutableStateOf(UiPreferences.isImmersiveEnabled(context)) }
     var thinkingMode by remember { mutableStateOf(false) }
+    var researchMode by remember { mutableStateOf("normal") }
     var apiKeyInput by remember { mutableStateOf("") }
     var apiKeySaved by remember { mutableStateOf(SecureApiKeyStore.hasKey(context)) }
     var keySaving by remember { mutableStateOf(false) }
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
-    val activeConversation = conversations.firstOrNull { it.id == activeConversationId }
-        ?: conversations.first()
+    val activeConversation = if (temporaryChat) {
+        temporaryConversation ?: ChatConversation()
+    } else {
+        conversations.firstOrNull { it.id == activeConversationId } ?: conversations.first()
+    }
 
     fun saveConversations(updated: List<ChatConversation>) {
         conversations = updated.sortedByDescending { it.updatedAt }
         ChatHistoryStore.save(context, conversations)
     }
 
-    fun updateConversation(conversation: ChatConversation) {
+    fun updateConversation(conversation: ChatConversation, saveToLibrary: Boolean = !temporaryChat) {
+        if (!saveToLibrary) {
+            if (temporaryChat && temporaryConversation?.id == conversation.id) {
+                temporaryConversation = conversation
+            }
+            return
+        }
         val updated = conversations.map { if (it.id == conversation.id) conversation else it }
         saveConversations(updated)
     }
 
-    fun createNewChat() {
+    fun createNewChat(temporary: Boolean = false) {
         val newConversation = ChatConversation()
-        saveConversations(listOf(newConversation) + conversations)
+        temporaryChat = temporary
+        temporaryConversation = if (temporary) newConversation else null
+        if (!temporary) saveConversations(listOf(newConversation) + conversations)
         activeConversationId = newConversation.id
+        settingsPageOpen = false
+        libraryPageOpen = false
+        personalizePageOpen = false
         composer = ""
         pendingFiles = emptyList()
+        researchMode = "normal"
+        notice = if (temporary) "🕶️ Chat temporário: esta conversa não será salva na Biblioteca." else ""
+    }
+
+    fun openConversation(id: String) {
+        temporaryChat = false
+        temporaryConversation = null
+        activeConversationId = id
+        libraryPageOpen = false
+        settingsPageOpen = false
+        personalizePageOpen = false
         notice = ""
     }
 
@@ -321,6 +353,9 @@ private fun HomeScreen(app: GeminiMobileApp) {
 
         val conversationBeforeSend = activeConversation
         val sendingConversationId = activeConversation.id
+        val sendingIsTemporary = temporaryChat
+        val useWebSearch = researchMode == "web"
+        val useDeepResearch = researchMode == "deep"
         val userMessage = ChatMessage(
             role = "user",
             text = prompt,
@@ -333,10 +368,11 @@ private fun HomeScreen(app: GeminiMobileApp) {
             messages = conversationBeforeSend.messages + userMessage,
             updatedAt = System.currentTimeMillis()
         )
-        updateConversation(withUser)
+        updateConversation(withUser, saveToLibrary = !sendingIsTemporary)
         val outgoingFiles = pendingFiles
         composer = ""
         pendingFiles = emptyList()
+        researchMode = "normal"
         sending = true
         sendStatus = "Preparando mensagem..."
 
@@ -350,7 +386,9 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         history = conversationBeforeSend.messages,
                         prompt = prompt,
                         attachments = outgoingFiles,
-                        thinkingMode = thinkingMode
+                        thinkingMode = thinkingMode,
+                        webSearch = useWebSearch,
+                        deepResearch = useDeepResearch
                     ) { stage ->
                         sendStatus = stage
                     }
@@ -360,7 +398,10 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 val messages = current.messages.toMutableList()
                 if (updatedUser != null && messages.isNotEmpty()) messages[messages.lastIndex] = updatedUser
                 messages.add(ChatMessage(role = "model", text = reply.text))
-                updateConversation(current.copy(messages = messages, updatedAt = System.currentTimeMillis()))
+                updateConversation(
+                    current.copy(messages = messages, updatedAt = System.currentTimeMillis()),
+                    saveToLibrary = !sendingIsTemporary
+                )
                 notice = ""
             } catch (error: Exception) {
                 val message = error.message ?: "Ocorreu um erro ao conversar com o Gemini."
@@ -369,7 +410,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     current.copy(
                         messages = current.messages + ChatMessage(role = "model", text = "Não foi possível concluir a solicitação: $message"),
                         updatedAt = System.currentTimeMillis()
-                    )
+                    ),
+                    saveToLibrary = !sendingIsTemporary
                 )
             } finally {
                 sending = false
@@ -392,59 +434,128 @@ private fun HomeScreen(app: GeminiMobileApp) {
         drawerContent = {
             ModalDrawerSheet {
                 Column(
-                    modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp),
+                    modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Gemini CLI Mobile", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Button(onClick = { createNewChat(); scope.launch { drawerState.close() }
-}, modifier = Modifier.fillMaxWidth()) {
-                        Text("＋  Novo chat")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Gemini", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { drawerSearchOpen = !drawerSearchOpen; drawerSearchText = "" }) {
+                                Text(if (drawerSearchOpen) "✕" else "🔎", fontSize = 20.sp)
+                            }
+                            TextButton(onClick = { scope.launch { drawerState.close() } }) { Text("✕", fontSize = 20.sp) }
+                        }
                     }
-                    NavigationDrawerItem(
-                        label = { Text("⚙  Configurações") },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            settingsPageOpen = true
-                        }
-                    )
-NavigationDrawerItem(
-                        label = { Text("⌁  Execução do Terminal em Tempo Real") },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-context.startActivity(Intent(context, InstallationLogActivity::class.java))
-                        }
-                    )
-                    NavigationDrawerItem(
-                        label = { Text("Terminal Linux") },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }
-openTerminal() }
-                    )
-                    NavigationDrawerItem(
-                        label = { Text("Gemini CLI") },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }
-openTerminal("gemini") }
-                    )
-                    NavigationDrawerItem(
-                        label = { Text("Gemini API CLI") },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }
-openTerminal("gemini-api") }
-                    )
-                    Text("Conversas", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-                    conversations.sortedByDescending { it.updatedAt }.forEach { conversation ->
-                        NavigationDrawerItem(
-                            label = { Text(conversation.title.ifBlank { "Nova conversa" }, maxLines = 1) },
-                            selected = conversation.id == activeConversationId,
-                            onClick = {
-                                activeConversationId = conversation.id
-                                scope.launch { drawerState.close() }
-}
+                    if (drawerSearchOpen) {
+                        OutlinedTextField(
+                            value = drawerSearchText,
+                            onValueChange = { drawerSearchText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("🔎 Buscar conversas") },
+                            singleLine = true
                         )
                     }
+                    Button(
+                        onClick = {
+                            createNewChat()
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(26.dp)
+                    ) { Text("📝  Nova conversa") }
+
+                    NavigationDrawerItem(
+                        label = { Text("📚  Biblioteca") },
+                        selected = libraryPageOpen,
+                        onClick = {
+                            temporaryChat = false
+                            temporaryConversation = null
+                            libraryPageOpen = true
+                            settingsPageOpen = false
+                            personalizePageOpen = false
+                            scope.launch { drawerState.close() }
+                        }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("🎨  Personalizar") },
+                        selected = personalizePageOpen,
+                        onClick = {
+                            personalizePageOpen = true
+                            libraryPageOpen = false
+                            settingsPageOpen = false
+                            scope.launch { drawerState.close() }
+                        }
+                    )
+
+                    Text("Conversas recentes", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                    conversations
+                        .sortedByDescending { it.updatedAt }
+                        .filter {
+                            drawerSearchText.isBlank() ||
+                                it.title.contains(drawerSearchText, ignoreCase = true) ||
+                                it.messages.lastOrNull()?.text.orEmpty().contains(drawerSearchText, ignoreCase = true)
+                        }
+                        .forEach { conversation ->
+                            NavigationDrawerItem(
+                                label = { Text("💬  " + conversation.title.ifBlank { "Nova conversa" }, maxLines = 1) },
+                                selected = !temporaryChat && conversation.id == activeConversationId,
+                                onClick = {
+                                    openConversation(conversation.id)
+                                    scope.launch { drawerState.close() }
+                                }
+                            )
+                        }
+
+                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    NavigationDrawerItem(
+                        label = { Text("🖥️  Execução do Terminal em Tempo Real") },
+                        selected = false,
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            context.startActivity(Intent(context, InstallationLogActivity::class.java))
+                        }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("🐧  Terminal Linux") },
+                        selected = false,
+                        onClick = { scope.launch { drawerState.close() }; openTerminal() }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("💎  Gemini CLI") },
+                        selected = false,
+                        onClick = { scope.launch { drawerState.close() }; openTerminal("gemini") }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("🔌  Gemini API CLI") },
+                        selected = false,
+                        onClick = { scope.launch { drawerState.close() }; openTerminal("gemini-api") }
+                    )
+
+                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    NavigationDrawerItem(
+                        label = { Text("⚙️  Configurações") },
+                        selected = settingsPageOpen,
+                        onClick = {
+                            settingsPageOpen = true
+                            libraryPageOpen = false
+                            personalizePageOpen = false
+                            scope.launch { drawerState.close() }
+                        }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("⬆️  Atualizar aplicativo") },
+                        selected = false,
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/768ull/Gemini-CLI-Mobile/releases"))
+                            )
+                        }
+                    )
                 }
             }
         },
@@ -454,7 +565,96 @@ openTerminal("gemini-api") }
             modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (settingsPageOpen) {
+            if (libraryPageOpen) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { libraryPageOpen = false }) { Text("‹  Voltar") }
+                        Text("📚 Biblioteca", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedTextField(
+                        value = librarySearch,
+                        onValueChange = { librarySearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("🔎 Buscar conversas") },
+                        singleLine = true
+                    )
+                    val libraryMatches = conversations.sortedByDescending { it.updatedAt }.filter {
+                        librarySearch.isBlank() ||
+                            it.title.contains(librarySearch, ignoreCase = true) ||
+                            it.messages.any { message -> message.text.contains(librarySearch, ignoreCase = true) }
+                    }
+                    if (libraryMatches.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("📭 Nenhuma conversa encontrada.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(libraryMatches) { conversation ->
+                                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                                    TextButton(
+                                        onClick = { openConversation(conversation.id) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Text("💬  " + conversation.title.ifBlank { "Nova conversa" }, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                conversation.messages.lastOrNull()?.text.orEmpty().ifBlank { "Sem mensagens" },
+                                                maxLines = 2,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (personalizePageOpen) {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { personalizePageOpen = false }) { Text("‹  Voltar") }
+                        Text("🎨 Personalizar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("Cor de destaque", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Escolha a cor dos botões e dos elementos interativos.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            listOf(
+                                "Lilás" to "purple",
+                                "Azul" to "blue",
+                                "Verde" to "green",
+                                "Rosa" to "pink"
+                            ).forEach { (label, colorKey) ->
+                                NavigationDrawerItem(
+                                    label = { Text("🎨  $label") },
+                                    selected = UiPreferences.getAccentName(context) == colorKey,
+                                    onClick = {
+                                        UiPreferences.setAccentName(context, colorKey)
+                                        (context as? ComponentActivity)?.recreate()
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (settingsPageOpen) {
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -578,41 +778,22 @@ openTerminal("gemini-api") }
                 }
             } else {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(
                     onClick = { scope.launch { drawerState.open() } },
                     modifier = Modifier.size((44f * buttonScale).dp)
                 ) { Text("☰", fontSize = (21f * buttonScale).sp) }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Gemini CLI Mobile", fontWeight = FontWeight.Bold)
-                    Text(
-                        if (apiKeySaved) "Conectado à Gemini API" else "Configure sua chave para conversar",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(
-                    onClick = { createNewChat() },
-                    modifier = Modifier.size((44f * buttonScale).dp)
-                ) { Text("＋", fontSize = (24f * buttonScale).sp) }
-                TextButton(
-                    onClick = { settingsPageOpen = true },
-                    modifier = Modifier.size((44f * buttonScale).dp)
-                ) { Text("⚙", fontSize = (21f * buttonScale).sp) }
-            }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box {
-                    OutlinedButton(onClick = { modelMenuOpen = true }, enabled = availableModels.isNotEmpty()) {
-                        Text("Modelo: $selectedModel  ▾", maxLines = 1)
+                Box(modifier = Modifier.weight(1f)) {
+                    TextButton(onClick = { modelMenuOpen = true }) {
+                        Text("Gemini Auto  ▾", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     }
                     DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
-                        availableModels.forEach { model ->
+                        (availableModels.ifEmpty { listOf(selectedModel) }).distinct().forEach { model ->
                             DropdownMenuItem(
-                                text = { Text(model) },
+                                text = { Text("🤖  $model") },
                                 onClick = {
                                     selectedModel = model
                                     modelMenuOpen = false
@@ -624,9 +805,21 @@ openTerminal("gemini-api") }
                         }
                     }
                 }
-                Text(modelStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+
+                TextButton(
+                    onClick = { createNewChat() },
+                    modifier = Modifier.size((44f * buttonScale).dp)
+                ) { Text("📝", fontSize = (20f * buttonScale).sp) }
             }
 
+            if (temporaryChat) {
+                Text(
+                    "🕶️  Chat temporário • não será salvo na Biblioteca",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                )
+            }
             val listState = rememberLazyListState()
             LaunchedEffect(activeConversation.messages.size, sending) {
                 if (activeConversation.messages.isNotEmpty()) {
@@ -645,10 +838,10 @@ openTerminal("gemini-api") }
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Olá! Como posso ajudar?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text("Envie uma mensagem ou anexe imagens, vídeos, áudio e documentos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("✨", style = MaterialTheme.typography.headlineLarge, fontSize = 42.sp)
+                            Text("Olá! O que você está pensando?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
                             if (!apiKeySaved) {
-                                OutlinedButton(onClick = { settingsPageOpen = true }) { Text("Configurar conexão") }
+                                OutlinedButton(onClick = { settingsPageOpen = true }) { Text("🔑  Configurar conexão") }
                             }
                         }
                     }
@@ -713,6 +906,13 @@ openTerminal("gemini-api") }
                         }
                     }
 
+                    if (researchMode != "normal") {
+                        Text(
+                            if (researchMode == "deep") "🧠 Deep Research ativado" else "🌐 Pesquisa na Web ativada",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     if (thinkingMode) {
                         Text(
                             "◉ Pensar mais ativado",
@@ -772,7 +972,7 @@ openTerminal("gemini-api") }
                                     enabled = !sending
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("📎  Arquivos") },
+                                    text = { Text("📦  Arquivos e instaladores") },
                                     onClick = {
                                         attachmentMenuOpen = false
                                         filePicker.launch(arrayOf("*/*"))
@@ -780,10 +980,24 @@ openTerminal("gemini-api") }
                                     enabled = !sending
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("◈  Plugins") },
+                                    text = { Text("🌐  Pesquisar na Web") },
+                                    onClick = {
+                                        researchMode = "web"
+                                        attachmentMenuOpen = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("🧠  Deep Research") },
+                                    onClick = {
+                                        researchMode = "deep"
+                                        attachmentMenuOpen = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("🕶️  Chat temporário") },
                                     onClick = {
                                         attachmentMenuOpen = false
-                                        pluginDialogOpen = true
+                                        createNewChat(temporary = true)
                                     }
                                 )
                                 DropdownMenuItem(

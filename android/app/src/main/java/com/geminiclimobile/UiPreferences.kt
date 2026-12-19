@@ -10,6 +10,7 @@ object UiPreferences {
     private const val PREFS = "gemini_ui_preferences"
     private const val KEY_IMMERSIVE = "immersive_fullscreen"
     private const val KEY_BUTTON_SCALE = "button_scale"
+    private const val KEY_ACCENT_NAME = "accent_name"
 
     fun isImmersiveEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -34,6 +35,28 @@ object UiPreferences {
             .edit()
             .putFloat(KEY_BUTTON_SCALE, scale.coerceIn(0.8f, 1.3f))
             .apply()
+    }
+
+    fun getAccentName(context: Context): String {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ACCENT_NAME, "purple") ?: "purple"
+    }
+
+    fun setAccentName(context: Context, name: String) {
+        val allowed = setOf("purple", "blue", "green", "pink")
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ACCENT_NAME, name.takeIf { it in allowed } ?: "purple")
+            .apply()
+    }
+
+    fun getAccentColor(context: Context): Int {
+        return when (getAccentName(context)) {
+            "blue" -> 0xFF8AB4F8.toInt()
+            "green" -> 0xFF91C9A7.toInt()
+            "pink" -> 0xFFF0A6D8.toInt()
+            else -> 0xFFD0B4FF.toInt()
+        }
     }
 
     fun applyTo(activity: Activity) {
