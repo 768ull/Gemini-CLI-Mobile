@@ -25,6 +25,11 @@
         android:usesCleartextTraffic="false">
 
         <activity
+            android:name=".WebResearchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".InstallationLogActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
