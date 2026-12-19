@@ -51,11 +51,38 @@ object GeminiApiClient {
         prompt: String,
         attachments: List<PendingChatFile>,
         thinkingMode: Boolean = false,
+        webSearch: Boolean = false,
+        deepResearch: Boolean = false,
         onProgress: (String) -> Unit
     ): GeminiReply {
         val uploaded = attachments.mapIndexed { index, attachment ->
             onProgress("Enviando arquivo ${index + 1} de ${attachments.size}: ${attachment.displayName}")
             uploadFile(context, apiKey, attachment)
+        }
+
+        if (webSearch || deepResearch) {
+            val fullPrompt = buildString {
+                history.forEach { message ->
+                    append(if (message.role == "model") "Gemini: " else "Usuário: ")
+                    append(message.text)
+                    append("\\n\\n")
+                }
+                append(prompt)
+                if (uploaded.isNotEmpty()) {
+                    append("\\n\\nArquivos anexados: ")
+                    append(uploaded.joinToString(", ") { it.displayName })
+                    append(". Considere esses arquivos na resposta se o serviço conseguir interpretar o formato enviado.")
+                }
+            }
+            val answer = runInteraction(
+                apiKey = apiKey,
+                model = model,
+                input = fullPrompt,
+                deepResearch = deepResearch,
+                onProgress = onProgress
+            )
+            onProgress("Resposta recebida")
+            return GeminiReply(answer, uploaded)
         }
 
         val contents = JSONArray()
@@ -132,6 +159,130 @@ object GeminiApiClient {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun runInteraction(
+        apiKey: String,
+        model: String,
+        input: String,
+        deepResearch: Boolean,
+        onProgress: (String) -> Unit
+    ): String {
+        val request = if (deepResearch) {
+            JSONObject()
+                .put("agent", "deep-research-preview-04-2026")
+                .put("input", input)
+                .put("background", true)
+        } else {
+            JSONObject()
+                .put("model", model)
+                .put("input", input)
+                .put(
+                    "tools",
+                    JSONArray().put(JSONObject().put("type", "google_search"))
+                )
+        }
+
+        onProgress(
+            if (deepResearch) "Iniciando Deep Research com o agente oficial do Gemini..."
+            else "Pesquisando na Web com a Pesquisa Google..."
+        )
+        val create = openConnection("$API_BASE/interactions", "POST", apiKey)
+        val interactionId: String
+        var state: JSONObject
+        try {
+            create.setRequestProperty("Api-Revision", "2026-05-20")
+            create.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            create.doOutput = true
+            create.outputStream.use { output ->
+                BufferedOutputStream(output).use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            state = JSONObject(readResponse(create))
+            interactionId = state.optString("id")
+            if (interactionId.isBlank()) {
+                throw IllegalStateException("A API do Gemini não retornou o identificador da pesquisa.")
+            }
+        } finally {
+            create.disconnect()
+        }
+
+        val maxPolls = if (deepResearch) 360 else 45
+        for (poll in 0 until maxPolls) {
+            val status = state.optString("status")
+            if (status == "completed") return interactionOutput(state)
+            if (status == "failed") {
+                val error = state.optJSONObject("error")?.optString("message")
+                    ?: state.optJSONArray("errors")?.optJSONObject(0)?.optString("message")
+                    ?: "O serviço de pesquisa encerrou com falha."
+                throw IllegalStateException(error)
+            }
+
+            if (status != "in_progress" && status.isNotBlank()) {
+                throw IllegalStateException("Estado inesperado da pesquisa: $status")
+            }
+            onProgress(
+                if (deepResearch) "Deep Research trabalhando: etapa ${poll + 1}..."
+                else "Aguardando os resultados da pesquisa na Web..."
+            )
+            Thread.sleep(if (deepResearch) 5_000 else 2_000)
+
+            val pollConnection = openConnection("$API_BASE/interactions/$interactionId", "GET", apiKey)
+            try {
+                pollConnection.setRequestProperty("Api-Revision", "2026-05-20")
+                state = JSONObject(readResponse(pollConnection))
+            } finally {
+                pollConnection.disconnect()
+            }
+        }
+        throw IllegalStateException(
+            if (deepResearch) "A pesquisa profunda continua processando. Tente novamente mais tarde."
+            else "A pesquisa na Web demorou demais para responder."
+        )
+    }
+
+    private fun interactionOutput(response: JSONObject): String {
+        val directOutput = response.optString("output_text").trim()
+        if (directOutput.isNotBlank()) return directOutput
+
+        val collected = mutableListOf<String>()
+        val steps = response.optJSONArray("steps") ?: JSONArray()
+        val citations = linkedMapOf<String, String>()
+        for (i in 0 until steps.length()) {
+            val step = steps.optJSONObject(i) ?: continue
+            if (step.optString("type") != "model_output") continue
+            val blocks = step.optJSONArray("content") ?: continue
+            for (j in 0 until blocks.length()) {
+                val block = blocks.optJSONObject(j) ?: continue
+                val text = block.optString("text").trim()
+                if (text.isNotBlank()) collected += text
+                val annotations = block.optJSONArray("annotations") ?: JSONArray()
+                for (k in 0 until annotations.length()) {
+                    val annotation = annotations.optJSONObject(k) ?: continue
+                    if (annotation.optString("type") == "url_citation") {
+                        val url = annotation.optString("url")
+                        if (url.startsWith("https://")) {
+                            citations[url] = annotation.optString("title").ifBlank { url }
+                        }
+                    }
+                }
+            }
+        }
+        if (collected.isEmpty()) {
+            throw IllegalStateException("A pesquisa terminou sem retornar um relatório.")
+        }
+        return buildString {
+            append(collected.joinToString("\\n\\n"))
+            if (citations.isNotEmpty()) {
+                append("\\n\\n**Fontes**\\n")
+                citations.forEach { (url, title) ->
+                    append("- [")
+                    append(title.replace("]", ""))
+                    append("](")
+                    append(url)
+                    append(")\\n")
+                }
+            }
+        }.trim()
     }
 
     private fun messageToJson(message: ChatMessage): JSONObject {
