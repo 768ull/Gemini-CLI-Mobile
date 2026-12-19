@@ -1,5 +1,7 @@
 package com.geminiclimobile
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -113,10 +115,19 @@ class TerminalActivity : ComponentActivity() {
                                 when (command) {
                                     "gemini" -> "Gemini CLI"
                                     "gemini-api" -> "Gemini API CLI"
+                                    "github-login" -> "Conectar GitHub"
+                                    "github-cli" -> "GitHub CLI + Git"
                                     else -> "Terminal Linux"
                                 },
                                 color = Color.White
                             )
+                            if (command == "github-login") {
+                                TextButton(onClick = {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/login/device")))
+                                }) {
+                                    Text("Ativar no GitHub")
+                                }
+                            }
                             TextButton(onClick = { finish() }) {
                                 Text("Fechar")
                             }

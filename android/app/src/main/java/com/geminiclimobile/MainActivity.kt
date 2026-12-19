@@ -219,7 +219,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
             ) {
                 Text("Preparação automática", fontWeight = FontWeight.SemiBold)
                 Text(
-                    "No primeiro toque, o aplicativo instala o Debian ARM64, Node.js 22 e os dois CLIs oficiais que estiverem faltando. Depois abre diretamente a ferramenta escolhida.",
+                    "No primeiro toque, o aplicativo prepara Debian ARM64, Node.js 22, Gemini CLI, Gemini API CLI, Git, GitHub CLI, SSH, Python e ferramentas de compilação que estiverem faltando.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -282,6 +282,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 OutlinedButton(onClick = { openOfficialUrl("https://github.com") }, modifier = Modifier.fillMaxWidth()) { Text("Site oficial GitHub") }
                 OutlinedButton(onClick = { openOfficialUrl("https://aistudio.google.com/app/apikey") }, modifier = Modifier.fillMaxWidth()) { Text("Google AI Studio — chaves da API") }
                 OutlinedButton(onClick = { openOfficialUrl("https://ai.google.dev/gemini-api/docs") }, modifier = Modifier.fillMaxWidth()) { Text("Documentação oficial Gemini API") }
+                OutlinedButton(onClick = { openOfficialUrl("https://cli.github.com/manual/") }, modifier = Modifier.fillMaxWidth()) { Text("Manual oficial GitHub CLI") }
             }
         }
 

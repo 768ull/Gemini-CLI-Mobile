@@ -27,7 +27,7 @@ A engine Android PRoot é integrada como submódulo em third_party/pr, fixada em
 ## Primeira utilização
 
 1. Instale e abra o APK.
-2. Toque em **Abrir Gemini CLI** ou **Abrir Gemini API CLI**.
+2. Toque em **Abrir Gemini CLI**, **Abrir Gemini API CLI** ou use **Programação e GitHub** para preparar Git/GitHub CLI.
 3. O aplicativo verifica automaticamente se o Debian ARM64, Node.js 22 e os CLIs oficiais estão instalados. Se algo estiver faltando, instala no ambiente privado do app e inicia a ferramenta escolhida ao terminar.
 4. Para abrir um shell Linux comum, toque em **Terminal Linux**.
 
@@ -38,7 +38,7 @@ Não é necessário digitar comandos para instalar ou iniciar os dois CLIs. É n
 A instalação é automática, mas as contas continuam exigindo aprovação do titular:
 
 - **Gemini CLI:** login oficial com Google, chave Gemini API ou Vertex AI, conforme o tipo de conta. As credenciais ficam no ambiente privado do aplicativo.
-- **GitHub CLI:** toque em **Conectar conta GitHub**. O gh auth login inicia o fluxo oficial de autenticação web/device. Conclua a aprovação na página do GitHub indicada no terminal. Em seguida, o aplicativo executa gh auth setup-git para conectar o Git ao login HTTPS.
+- **GitHub CLI:** toque em **Conectar conta GitHub**. O gh auth login inicia o fluxo oficial web/device. O terminal mostra o código e oferece o botão **Ativar no GitHub** para abrir github.com/login/device; conclua a aprovação nessa página. Em seguida, o aplicativo executa gh auth setup-git para conectar o Git ao login HTTPS.
 - **GitHub Mobile e Gemini:** os botões abrem os aplicativos oficiais se já estiverem instalados; caso contrário, abrem as páginas oficiais da Play Store.
 
 O app instala Git, GitHub CLI (gh), OpenSSH, compiladores básicos, CMake e Python 3 no Debian ARM64. Depois da conexão, o terminal já permite trabalhar com gh repo, gh issue, gh pr, Git, branches, clone, commit, push e pull. O app não cria tokens por você: a autorização é concedida diretamente ao GitHub e armazenada dentro do diretório privado do app, sem inserir credenciais no repositório.
