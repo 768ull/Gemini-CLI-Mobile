@@ -3,11 +3,15 @@
 
     <queries>
         <package android:name="com.google.android.apps.bard" />
-        <package android:name="com.github.android" />\n        <intent>\n            <action android:name="android.speech.RecognitionService" />\n        </intent>
+        <package android:name="com.github.android" />
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:name=".GeminiMobileApp"
