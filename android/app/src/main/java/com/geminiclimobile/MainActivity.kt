@@ -806,7 +806,15 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
                         (availableModels.ifEmpty { listOf(selectedModel) }).distinct().forEach { model ->
                             DropdownMenuItem(
-                                text = { Text("🤖  $model") },
+                                text = {
+                                    Text(
+                                        when (model) {
+                                            "gemini-4-hydrogen" -> "💧  Gemini 4 Hydrogen"
+                                            "gemini-helium" -> "🫧  Gemini Helium"
+                                            else -> "🤖  $model"
+                                        }
+                                    )
+                                },
                                 onClick = {
                                     selectedModel = model
                                     modelMenuOpen = false

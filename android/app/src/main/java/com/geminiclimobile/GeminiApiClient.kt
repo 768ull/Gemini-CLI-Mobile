@@ -25,9 +25,7 @@ object GeminiApiClient {
     fun listModels(apiKey: String): List<String> {
         val preferredFreeModels = listOf(
             "gemini-4-hydrogen",
-            "gemini-helium",
-            "gemini-3.8-flash",
-            "gemini-3.5-flash-lite"
+            "gemini-helium"
         )
         val connection = openConnection("$API_BASE/models", "GET", apiKey)
         try {
@@ -292,51 +290,59 @@ object GeminiApiClient {
         val directOutput = response.optString("output_text").trim()
         if (directOutput.isNotBlank()) return directOutput
 
-        val collected = mutableListOf<String>()
-        val outputs = response.optJSONArray("outputs") ?: JSONArray()
-        for (i in 0 until outputs.length()) {
-            val block = outputs.optJSONObject(i) ?: continue
-            val value = block.optString("text").trim()
-            if (value.isNotBlank()) collected += value
-        }
-        val steps = response.optJSONArray("steps") ?: JSONArray()
         val citations = linkedMapOf<String, String>()
-        for (i in 0 until steps.length()) {
-            val step = steps.optJSONObject(i) ?: continue
-            if (step.optString("type") != "model_output") continue
-            val blocks = step.optJSONArray("content") ?: continue
-            for (j in 0 until blocks.length()) {
-                val block = blocks.optJSONObject(j) ?: continue
+        val outputBlocks = response.optJSONArray("outputs") ?: JSONArray()
+        val collected = mutableListOf<String>()
+        if (outputBlocks.length() > 0) {
+            for (i in 0 until outputBlocks.length()) {
+                val block = outputBlocks.optJSONObject(i) ?: continue
                 val text = block.optString("text").trim()
                 if (text.isNotBlank()) collected += text
-                val annotations = block.optJSONArray("annotations") ?: JSONArray()
-                for (k in 0 until annotations.length()) {
-                    val annotation = annotations.optJSONObject(k) ?: continue
-                    if (annotation.optString("type") == "url_citation") {
-                        val url = annotation.optString("url")
-                        if (url.startsWith("https://")) {
-                            citations[url] = annotation.optString("title").ifBlank { url }
-                        }
-                    }
+                collectCitations(block, citations)
+            }
+        } else {
+            val steps = response.optJSONArray("steps") ?: JSONArray()
+            for (i in 0 until steps.length()) {
+                val step = steps.optJSONObject(i) ?: continue
+                if (step.optString("type") != "model_output") continue
+                val blocks = step.optJSONArray("content") ?: continue
+                for (j in 0 until blocks.length()) {
+                    val block = blocks.optJSONObject(j) ?: continue
+                    val text = block.optString("text").trim()
+                    if (text.isNotBlank()) collected += text
+                    collectCitations(block, citations)
                 }
             }
         }
         if (collected.isEmpty()) {
-            throw IllegalStateException("A pesquisa terminou sem retornar um relatório.")
+            throw IllegalStateException("O Gemini concluiu a interação sem retornar texto.")
         }
         return buildString {
-            append(collected.joinToString("\\n\\n"))
+            append(collected.joinToString("\n\n"))
             if (citations.isNotEmpty()) {
-                append("\\n\\n**Fontes**\\n")
+                append("\n\n**Fontes**\n")
                 citations.forEach { (url, title) ->
                     append("- [")
                     append(title.replace("]", ""))
                     append("](")
                     append(url)
-                    append(")\\n")
+                    append(")\n")
                 }
             }
         }.trim()
+    }
+
+    private fun collectCitations(block: JSONObject, citations: MutableMap<String, String>) {
+        val annotations = block.optJSONArray("annotations") ?: JSONArray()
+        for (i in 0 until annotations.length()) {
+            val annotation = annotations.optJSONObject(i) ?: continue
+            if (annotation.optString("type") == "url_citation") {
+                val url = annotation.optString("url")
+                if (url.startsWith("https://")) {
+                    citations[url] = annotation.optString("title").ifBlank { url }
+                }
+            }
+        }
     }
 
     private fun messageToJson(message: ChatMessage): JSONObject {
