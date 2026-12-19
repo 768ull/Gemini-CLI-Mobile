@@ -143,6 +143,13 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var drawerSearchOpen by remember { mutableStateOf(false) }
     var drawerSearchText by remember { mutableStateOf("") }
     var librarySearch by remember { mutableStateOf("") }
+    var showHiddenChats by remember { mutableStateOf(false) }
+    var renameTargetId by remember { mutableStateOf<String?>(null) }
+    var renameChatTitle by remember { mutableStateOf("") }
+    var deleteTargetId by remember { mutableStateOf<String?>(null) }
+    var browserPromptPending by remember { mutableStateOf("") }
+    var browserContextForSend by remember { mutableStateOf("") }
+    var autoSendAfterBrowser by remember { mutableStateOf(false) }
     var keySettingsStatus by remember { mutableStateOf("") }
     var buttonScale by remember { mutableStateOf(UiPreferences.getButtonScale(context)) }
     var immersiveFullscreen by remember { mutableStateOf(UiPreferences.isImmersiveEnabled(context)) }
@@ -160,7 +167,10 @@ private fun HomeScreen(app: GeminiMobileApp) {
     }
 
     fun saveConversations(updated: List<ChatConversation>) {
-        conversations = updated.sortedByDescending { it.updatedAt }
+        conversations = updated.sortedWith(
+            compareByDescending<ChatConversation> { it.pinned }
+                .thenByDescending { it.updatedAt }
+        )
         ChatHistoryStore.save(context, conversations)
     }
 
@@ -173,6 +183,48 @@ private fun HomeScreen(app: GeminiMobileApp) {
         }
         val updated = conversations.map { if (it.id == conversation.id) conversation else it }
         saveConversations(updated)
+    }
+
+    fun updateSavedConversation(id: String, transform: (ChatConversation) -> ChatConversation) {
+        val updated = conversations.map { conversation ->
+            if (conversation.id == id) transform(conversation).copy(updatedAt = System.currentTimeMillis())
+            else conversation
+        }
+        saveConversations(updated)
+    }
+
+    fun deleteSavedConversation(id: String) {
+        val remaining = conversations.filterNot { it.id == id }
+        if (remaining.isEmpty()) {
+            val fresh = ChatConversation()
+            saveConversations(listOf(fresh))
+            activeConversationId = fresh.id
+        } else {
+            saveConversations(remaining)
+            if (!temporaryChat && activeConversationId == id) activeConversationId = remaining.first().id
+        }
+    }
+
+    fun shareSavedConversation(conversation: ChatConversation) {
+        val text = buildString {
+            append(conversation.title)
+            append("\\n\\n")
+            conversation.messages.forEach { message ->
+                append(if (message.role == "model") "Gemini: " else "Você: ")
+                append(message.text)
+                if (message.attachmentNames.isNotEmpty()) {
+                    append("\\nAnexos: ")
+                    append(message.attachmentNames.joinToString(", "))
+                }
+                append("\\n\\n")
+            }
+        }.trim()
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, conversation.title)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(sendIntent, "Compartilhar conversa"))
     }
 
     fun createNewChat(temporary: Boolean = false) {
@@ -339,6 +391,28 @@ private fun HomeScreen(app: GeminiMobileApp) {
         }
     }
 
+    val browserResearchLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val data = result.data
+            val collected = data?.getStringExtra(WebResearchActivity.EXTRA_RESEARCH_CONTEXT).orEmpty()
+            val sourceCount = data?.getIntExtra(WebResearchActivity.EXTRA_SOURCE_COUNT, 0) ?: 0
+            if (collected.isNotBlank()) {
+                browserContextForSend = collected
+                composer = browserPromptPending
+                browserPromptPending = ""
+                researchMode = "normal"
+                notice = "🌐 $sourceCount fonte(s) do navegador adicionada(s) à mensagem."
+                autoSendAfterBrowser = true
+            } else {
+                notice = "O navegador não conseguiu coletar conteúdo. Tente outra pesquisa."
+            }
+        } else {
+            notice = "Pesquisa pelo navegador cancelada."
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose { speechRecognizer?.destroy() }
     }
@@ -354,11 +428,24 @@ private fun HomeScreen(app: GeminiMobileApp) {
         }
         if (sending) return
 
+        if (researchMode == "browser" && browserContextForSend.isBlank()) {
+            browserPromptPending = prompt
+            browserResearchLauncher.launch(
+                Intent(context, WebResearchActivity::class.java).putExtra(
+                    WebResearchActivity.EXTRA_QUERY,
+                    prompt
+                )
+            )
+            return
+        }
+
         val conversationBeforeSend = activeConversation
         val sendingConversationId = activeConversation.id
         val sendingIsTemporary = temporaryChat
         val useWebSearch = researchMode == "web"
         val useDeepResearch = researchMode == "deep"
+        val webContextForRequest = browserContextForSend
+        browserContextForSend = ""
         val userMessage = ChatMessage(
             role = "user",
             text = prompt,
@@ -391,7 +478,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         attachments = outgoingFiles,
                         thinkingMode = thinkingMode,
                         webSearch = useWebSearch,
-                        deepResearch = useDeepResearch
+                        deepResearch = useDeepResearch,
+                        browserContext = webContextForRequest
                     ) { stage ->
                         sendStatus = stage
                     }
@@ -423,6 +511,13 @@ private fun HomeScreen(app: GeminiMobileApp) {
         }
     }
 
+
+    LaunchedEffect(autoSendAfterBrowser) {
+        if (autoSendAfterBrowser) {
+            autoSendAfterBrowser = false
+            sendMessage()
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (SecureApiKeyStore.hasKey(context)) {
@@ -496,21 +591,51 @@ private fun HomeScreen(app: GeminiMobileApp) {
 
                     Text("Conversas recentes", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                     conversations
-                        .sortedByDescending { it.updatedAt }
+                        .filter { !it.hidden }
+                        .sortedWith(
+                            compareByDescending<ChatConversation> { it.pinned }
+                                .thenByDescending { it.updatedAt }
+                        )
                         .filter {
                             drawerSearchText.isBlank() ||
                                 it.title.contains(drawerSearchText, ignoreCase = true) ||
                                 it.messages.lastOrNull()?.text.orEmpty().contains(drawerSearchText, ignoreCase = true)
                         }
                         .forEach { conversation ->
-                            NavigationDrawerItem(
-                                label = { Text("💬  " + conversation.title.ifBlank { "Nova conversa" }, maxLines = 1) },
-                                selected = !temporaryChat && conversation.id == activeConversationId,
-                                onClick = {
-                                    openConversation(conversation.id)
-                                    scope.launch { drawerState.close() }
-                                }
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                NavigationDrawerItem(
+                                    modifier = Modifier.weight(1f),
+                                    label = {
+                                        Text(
+                                            (if (conversation.pinned) "📌 " else "💬 ") +
+                                                conversation.title.ifBlank { "Nova conversa" },
+                                            maxLines = 1
+                                        )
+                                    },
+                                    selected = !temporaryChat && conversation.id == activeConversationId,
+                                    onClick = {
+                                        openConversation(conversation.id)
+                                        scope.launch { drawerState.close() }
+                                    }
+                                )
+                                ChatActionsMenu(
+                                    conversation = conversation,
+                                    onPin = { updateSavedConversation(conversation.id) { it.copy(pinned = !it.pinned) } },
+                                    onHide = {
+                                        updateSavedConversation(conversation.id) { it.copy(hidden = true) }
+                                        notice = "Conversa ocultada. Encontre-a em Biblioteca > Ocultas."
+                                    },
+                                    onRename = {
+                                        renameTargetId = conversation.id
+                                        renameChatTitle = conversation.title
+                                    },
+                                    onShare = { shareSavedConversation(conversation) },
+                                    onDelete = { deleteTargetId = conversation.id }
+                                )
+                            }
                         }
 
                     androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -594,11 +719,20 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         placeholder = { Text("🔎 Buscar conversas") },
                         singleLine = true
                     )
-                    val libraryMatches = conversations.sortedByDescending { it.updatedAt }.filter {
-                        librarySearch.isBlank() ||
-                            it.title.contains(librarySearch, ignoreCase = true) ||
-                            it.messages.any { message -> message.text.contains(librarySearch, ignoreCase = true) }
+                    TextButton(onClick = { showHiddenChats = !showHiddenChats }) {
+                        Text(if (showHiddenChats) "👁️  Mostrar conversas normais" else "🙈  Mostrar conversas ocultas")
                     }
+                    val libraryMatches = conversations
+                        .filter { it.hidden == showHiddenChats }
+                        .sortedWith(
+                            compareByDescending<ChatConversation> { it.pinned }
+                                .thenByDescending { it.updatedAt }
+                        )
+                        .filter {
+                            librarySearch.isBlank() ||
+                                it.title.contains(librarySearch, ignoreCase = true) ||
+                                it.messages.any { message -> message.text.contains(librarySearch, ignoreCase = true) }
+                        }
                     if (libraryMatches.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("📭 Nenhuma conversa encontrada.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -610,19 +744,39 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         ) {
                             items(libraryMatches) { conversation ->
                                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                                    TextButton(
-                                        onClick = { openConversation(conversation.id) },
-                                        modifier = Modifier.fillMaxWidth()
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.fillMaxWidth()) {
-                                            Text("💬  " + conversation.title.ifBlank { "Nova conversa" }, fontWeight = FontWeight.SemiBold)
-                                            Text(
-                                                conversation.messages.lastOrNull()?.text.orEmpty().ifBlank { "Sem mensagens" },
-                                                maxLines = 2,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                        TextButton(
+                                            onClick = { openConversation(conversation.id) },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                                Text(
+                                                    (if (conversation.pinned) "📌 " else "💬 ") +
+                                                        conversation.title.ifBlank { "Nova conversa" },
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    conversation.messages.lastOrNull()?.text.orEmpty().ifBlank { "Sem mensagens" },
+                                                    maxLines = 2,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
+                                        ChatActionsMenu(
+                                            conversation = conversation,
+                                            onPin = { updateSavedConversation(conversation.id) { it.copy(pinned = !it.pinned) } },
+                                            onHide = { updateSavedConversation(conversation.id) { it.copy(hidden = !it.hidden) } },
+                                            onRename = {
+                                                renameTargetId = conversation.id
+                                                renameChatTitle = conversation.title
+                                            },
+                                            onShare = { shareSavedConversation(conversation) },
+                                            onDelete = { deleteTargetId = conversation.id }
+                                        )
                                     }
                                 }
                             }
@@ -929,7 +1083,11 @@ private fun HomeScreen(app: GeminiMobileApp) {
 
                     if (researchMode != "normal") {
                         Text(
-                            if (researchMode == "deep") "🧠 Deep Research ativado" else "🌐 Pesquisa na Web ativada",
+                            when (researchMode) {
+                                "deep" -> "🧠 Deep Research ativado"
+                                "browser" -> "🌐 Pesquisa com navegador WebView ativada"
+                                else -> "🌐 Pesquisa na Web ativada"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -1001,10 +1159,11 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                     enabled = !sending
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("🌐  Pesquisar na Web") },
+                                    text = { Text("🌐  Pesquisar com WebView") },
                                     onClick = {
-                                        researchMode = "web"
+                                        researchMode = "browser"
                                         attachmentMenuOpen = false
+                                        notice = "O navegador será aberto ao enviar sua pergunta; a resposta continuará usando $selectedModel."
                                     }
                                 )
                                 DropdownMenuItem(
@@ -1078,6 +1237,96 @@ private fun HomeScreen(app: GeminiMobileApp) {
         }
     }
 
+    val renameTarget = conversations.firstOrNull { it.id == renameTargetId }
+    if (renameTargetId != null && renameTarget != null) {
+        AlertDialog(
+            onDismissRequest = { renameTargetId = null },
+            title = { Text("✏️ Renomear conversa") },
+            text = {
+                OutlinedTextField(
+                    value = renameChatTitle,
+                    onValueChange = { renameChatTitle = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Nome da conversa") }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val newTitle = renameChatTitle.trim()
+                        if (newTitle.isNotBlank()) {
+                            updateSavedConversation(renameTarget.id) { it.copy(title = newTitle) }
+                        }
+                        renameTargetId = null
+                    },
+                    enabled = renameChatTitle.isNotBlank()
+                ) { Text("Salvar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTargetId = null }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    val deleteTarget = conversations.firstOrNull { it.id == deleteTargetId }
+    if (deleteTargetId != null && deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = { deleteTargetId = null },
+            title = { Text("🗑️ Apagar conversa?") },
+            text = { Text("A conversa \"${deleteTarget.title}\" será removida permanentemente deste dispositivo.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteSavedConversation(deleteTarget.id)
+                        deleteTargetId = null
+                    }
+                ) { Text("Apagar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTargetId = null }) { Text("Cancelar") }
+            }
+        )
+    }
+
+}
+
+
+@Composable
+private fun ChatActionsMenu(
+    conversation: ChatConversation,
+    onPin: () -> Unit,
+    onHide: () -> Unit,
+    onRename: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var expanded by remember(conversation.id) { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) { Text("⋮", fontSize = 22.sp) }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(if (conversation.pinned) "📌 Desafixar" else "📌 Fixar") },
+                onClick = { expanded = false; onPin() }
+            )
+            DropdownMenuItem(
+                text = { Text(if (conversation.hidden) "👁️ Mostrar" else "🙈 Ocultar") },
+                onClick = { expanded = false; onHide() }
+            )
+            DropdownMenuItem(
+                text = { Text("✏️ Renomear") },
+                onClick = { expanded = false; onRename() }
+            )
+            DropdownMenuItem(
+                text = { Text("🔗 Compartilhar") },
+                onClick = { expanded = false; onShare() }
+            )
+            DropdownMenuItem(
+                text = { Text("🗑️ Apagar") },
+                onClick = { expanded = false; onDelete() }
+            )
+        }
+    }
 }
 
 internal suspend fun prepareEnvironment(context: Context, app: GeminiMobileApp) {
