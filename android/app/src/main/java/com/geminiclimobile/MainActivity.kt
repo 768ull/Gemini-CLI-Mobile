@@ -1065,31 +1065,6 @@ private fun HomeScreen(app: GeminiMobileApp) {
         }
     }
 
-    if (pluginDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { pluginDialogOpen = false },
-            title = { Text("Plugins e ferramentas") },
-            text = {
-                Text(
-                    "As ferramentas de programação ficam no menu lateral: Terminal Linux, GitHub CLI e Gemini CLI. " +
-                        "Plugins externos para uso direto dentro das mensagens ainda não estão conectados."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pluginDialogOpen = false
-                        openTerminal("gh")
-                    }
-                ) { Text("Abrir GitHub CLI") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pluginDialogOpen = false }) { Text("Fechar") }
-            }
-        )
-    }
-
-
 }
 
 internal suspend fun prepareEnvironment(context: Context, app: GeminiMobileApp) {
