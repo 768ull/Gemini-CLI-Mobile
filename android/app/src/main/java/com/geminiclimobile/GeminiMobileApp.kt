@@ -2,6 +2,7 @@ package com.geminiclimobile
 
 import android.app.Application
 import android.net.ConnectivityManager
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,7 +27,9 @@ class GeminiMobileApp : Application(), ProotHost {
         SetupTask("verify", "Verificação final dos componentes")
     )
 
-    var environmentPrepared by mutableStateOf(false)\n        private set\n\n    var setupPercent by mutableStateOf(0)
+    var environmentPrepared by mutableStateOf(false)
+        private set
+    var setupPercent by mutableStateOf(0)
         private set
     var setupCurrentStep by mutableStateOf("Aguardando instalação")
         private set
@@ -40,11 +43,14 @@ class GeminiMobileApp : Application(), ProotHost {
         private set
 
     fun beginSetup(label: String) {
+        environmentPrepared = false
         setupPercent = 0
-        setupCurrentStep = "Preparando para abrir $label"
+        setupCurrentStep = "Preparando $label"
         setupTasks = defaultSetupTasks
         setupIsRunning = true
         setupError = ""
+        getSharedPreferences("setup_state", MODE_PRIVATE)
+            .edit().putBoolean("environment_prepared", false).putInt("setup_percent", 0).apply()
         terminalExecutionLog = "> Iniciando preparação para $label\n"
     }
 
@@ -66,6 +72,7 @@ class GeminiMobileApp : Application(), ProotHost {
         }
         if (startPercent != null) setupPercent = maxOf(setupPercent, startPercent.coerceIn(0, 100))
         setupCurrentStep = label
+        getSharedPreferences("setup_state", MODE_PRIVATE).edit().putInt("setup_percent", setupPercent).apply()
     }
 
     fun completeSetupStep(percent: Int, key: String, label: String) {
@@ -81,21 +88,27 @@ class GeminiMobileApp : Application(), ProotHost {
         }
         setupPercent = maxOf(setupPercent, percent.coerceIn(0, 100))
         setupCurrentStep = label
+        getSharedPreferences("setup_state", MODE_PRIVATE).edit().putInt("setup_percent", setupPercent).apply()
     }
 
     fun completeSetup() {
+        environmentPrepared = true
         setupPercent = 100
         setupTasks = setupTasks.map { it.copy(status = "completed") }
         setupCurrentStep = "Todos os componentes estão prontos"
         setupIsRunning = false
         setupError = ""
+        getSharedPreferences("setup_state", MODE_PRIVATE)
+            .edit().putBoolean("environment_prepared", true).putInt("setup_percent", 100).apply()
         appendTerminalLog("\n[100%] Preparação concluída.\n")
     }
 
     fun failSetup(message: String) {
+        environmentPrepared = false
         setupIsRunning = false
         setupError = message
         setupCurrentStep = "A preparação foi interrompida"
+        getSharedPreferences("setup_state", MODE_PRIVATE).edit().putBoolean("environment_prepared", false).apply()
         val runningIndex = setupTasks.indexOfFirst { it.status == "running" }
         if (runningIndex >= 0) {
             setupTasks = setupTasks.mapIndexed { index, item ->
@@ -103,6 +116,33 @@ class GeminiMobileApp : Application(), ProotHost {
             }
         }
         appendTerminalLog("\n[ERRO] $message\n")
+    }
+
+    fun syncGeminiKeyToDebian(): Boolean {
+        val rootCandidates = listOf(
+            File(prefixDir, "var/lib/pr/containers/debian/rootfs"),
+            File(prefixDir, "var/lib/pr/installed-rootfs/debian")
+        )
+        val rootFs = rootCandidates.firstOrNull { File(it, "root").isDirectory } ?: return false
+        val envFile = File(rootFs, "root/.config/gemini-cli-mobile/env")
+        val key = SecureApiKeyStore.get(this)
+        if (key.isNullOrBlank()) {
+            envFile.delete()
+            return true
+        }
+        val encoded = Base64.encodeToString(key.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        envFile.parentFile?.mkdirs()
+        envFile.writeText("export GEMINI_API_KEY=\"$(printf '%s' '$encoded' | base64 -d)\"\n")
+        envFile.setReadable(false, false)
+        envFile.setReadable(true, true)
+        envFile.setWritable(false, false)
+        envFile.setWritable(true, true)
+        appendTerminalLog("\n[API KEY] GEMINI_API_KEY sincronizada com o terminal; valor ocultado.\n")
+        return true
+    }
+
+    fun removeGeminiKeyFromDebian() {
+        syncGeminiKeyToDebian()
     }
 
     override val prefixDir: File
@@ -121,8 +161,7 @@ class GeminiMobileApp : Application(), ProotHost {
 
     override val dnsServers: List<String>
         get() {
-            val connectivity = getSystemService(ConnectivityManager::class.java)
-                ?: return emptyList()
+            val connectivity = getSystemService(ConnectivityManager::class.java) ?: return emptyList()
             val network = connectivity.activeNetwork ?: return emptyList()
             val link = connectivity.getLinkProperties(network) ?: return emptyList()
             val hasIpv6DefaultRoute = link.routes.any {
@@ -137,6 +176,13 @@ class GeminiMobileApp : Application(), ProotHost {
 
     override fun onCreate() {
         super.onCreate()
+        environmentPrepared = getSharedPreferences("setup_state", MODE_PRIVATE)
+            .getBoolean("environment_prepared", false)
+        if (environmentPrepared) {
+            setupPercent = 100
+            setupTasks = defaultSetupTasks.map { it.copy(status = "completed") }
+            setupCurrentStep = "Todos os componentes estão prontos"
+        }
         bootstrapSucceeded = PrBootstrap(this, this, BOOTSTRAP_VERSION).run()
     }
 

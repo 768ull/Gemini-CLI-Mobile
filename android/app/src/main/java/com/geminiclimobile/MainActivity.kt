@@ -372,7 +372,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("Gemini CLI Mobile", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Button(onClick = { createNewChat(); drawerOpen = false }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { createNewChat(); scope.launch { drawerState.close() }
+}, modifier = Modifier.fillMaxWidth()) {
                         Text("＋  Novo chat")
                     }
                     NavigationDrawerItem(
@@ -383,30 +384,34 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     NavigationDrawerItem(
                         label = { Text("▣  Preparar ambiente e ferramentas") },
                         selected = false,
-                        onClick = { drawerOpen = false; prepareEnvironment() }
+                        onClick = { scope.launch { drawerState.close() }
+prepareEnvironment() }
                     )
                     NavigationDrawerItem(
                         label = { Text("⌁  Execução do Terminal em Tempo Real") },
                         selected = false,
                         onClick = {
-                            drawerOpen = false
-                            context.startActivity(Intent(context, InstallationLogActivity::class.java))
+                            scope.launch { drawerState.close() }
+context.startActivity(Intent(context, InstallationLogActivity::class.java))
                         }
                     )
                     NavigationDrawerItem(
                         label = { Text("Terminal Linux") },
                         selected = false,
-                        onClick = { drawerOpen = false; openTerminal() }
+                        onClick = { scope.launch { drawerState.close() }
+openTerminal() }
                     )
                     NavigationDrawerItem(
                         label = { Text("Gemini CLI") },
                         selected = false,
-                        onClick = { drawerOpen = false; openTerminal("gemini") }
+                        onClick = { scope.launch { drawerState.close() }
+openTerminal("gemini") }
                     )
                     NavigationDrawerItem(
                         label = { Text("Gemini API CLI") },
                         selected = false,
-                        onClick = { drawerOpen = false; openTerminal("gemini-api") }
+                        onClick = { scope.launch { drawerState.close() }
+openTerminal("gemini-api") }
                     )
                     Text("Conversas", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
                     conversations.sortedByDescending { it.updatedAt }.forEach { conversation ->
@@ -415,8 +420,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             selected = conversation.id == activeConversationId,
                             onClick = {
                                 activeConversationId = conversation.id
-                                drawerOpen = false
-                            }
+                                scope.launch { drawerState.close() }
+}
                         )
                     }
                 }
