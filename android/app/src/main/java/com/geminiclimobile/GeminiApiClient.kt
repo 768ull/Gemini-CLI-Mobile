@@ -62,6 +62,7 @@ object GeminiApiClient {
         thinkingMode: Boolean = false,
         webSearch: Boolean = false,
         deepResearch: Boolean = false,
+        browserContext: String = "",
         onProgress: (String) -> Unit
     ): GeminiReply {
         if ((webSearch || deepResearch) && attachments.isNotEmpty()) {
@@ -121,6 +122,18 @@ object GeminiApiClient {
 
         if (prompt.isNotBlank()) {
             inputParts.put(JSONObject().put("type", "text").put("text", prompt))
+        }
+        if (browserContext.isNotBlank()) {
+            inputParts.put(
+                JSONObject()
+                    .put("type", "text")
+                    .put(
+                        "text",
+                        "PESQUISA REALIZADA PELO NAVEGADOR WEBVIEW DO APLICATIVO. " +
+                            "Use os trechos abaixo como fontes de contexto; distinga fatos de inferências e cite os URLs fornecidos.\\n\\n" +
+                            browserContext.take(28_000)
+                    )
+            )
         }
         uploaded.forEach { file ->
             val part = interactionFilePart(file)

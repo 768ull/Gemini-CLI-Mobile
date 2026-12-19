@@ -25,7 +25,9 @@ data class ChatConversation(
     val id: String = UUID.randomUUID().toString(),
     val title: String = "Nova conversa",
     val messages: List<ChatMessage> = emptyList(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val pinned: Boolean = false,
+    val hidden: Boolean = false
 )
 
 data class PendingChatFile(
@@ -63,6 +65,8 @@ object ChatHistoryStore {
         put("id", conversation.id)
         put("title", conversation.title)
         put("updatedAt", conversation.updatedAt)
+        put("pinned", conversation.pinned)
+        put("hidden", conversation.hidden)
         val messages = JSONArray()
         conversation.messages.forEach { message ->
             messages.put(JSONObject().apply {
@@ -123,7 +127,9 @@ object ChatHistoryStore {
             id = json.optString("id", UUID.randomUUID().toString()),
             title = json.optString("title", "Conversa"),
             messages = messages,
-            updatedAt = json.optLong("updatedAt", System.currentTimeMillis())
+            updatedAt = json.optLong("updatedAt", System.currentTimeMillis()),
+            pinned = json.optBoolean("pinned", false),
+            hidden = json.optBoolean("hidden", false)
         )
     }
 }
