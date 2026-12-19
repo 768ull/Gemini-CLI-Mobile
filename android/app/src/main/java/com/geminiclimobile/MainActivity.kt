@@ -69,12 +69,13 @@ private fun HomeScreen(app: GeminiMobileApp) {
         val lines = (markerBuffer + chunk).split("\n")
         markerBuffer = lines.last()
         lines.dropLast(1).forEach { rawLine ->
-            val line = rawLine.trimEnd("\r")
+            val line = rawLine.trimEnd('\r')
             if (line.startsWith("__GEMINI_INSTALL_PROGRESS__|")) {
                 val parts = line.split("|", limit = 4)
                 if (parts.size == 4) {
                     val percent = parts[1].toIntOrNull() ?: 0
                     app.completeSetupStep(percent, parts[2], parts[3])
+                    app.appendTerminalLog(">>> [$percent%] ${parts[3]}\n")
                 }
             } else {
                 app.appendTerminalLog(rawLine + "\n")

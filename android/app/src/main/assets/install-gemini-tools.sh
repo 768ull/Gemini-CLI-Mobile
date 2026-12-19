@@ -10,7 +10,7 @@ report_progress() {
 echo "== Atualizando os pacotes Debian =="
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl wget bash xz-utils tar gnupg git openssh-client build-essential cmake pkg-config python3 python3-venv
-report_progress 35 base "Pacotes Linux, Git, SSH, Python e ferramentas de compilação instalados"
+report_progress 35 base "Pacotes base prontos; preparando Node.js 22 e npm"
 
 echo "== Verificando Node.js =="
 needs_node=1
@@ -30,7 +30,7 @@ fi
 
 node --version
 npm --version
-report_progress 50 node "Node.js 22 e npm verificados"
+report_progress 50 node "Node.js pronto; preparando GitHub CLI"
 
 echo "== Instalando GitHub CLI oficial, se necessário =="
 if ! command -v gh >/dev/null 2>&1; then
@@ -43,7 +43,7 @@ if ! command -v gh >/dev/null 2>&1; then
 else
   echo "== GitHub CLI já está instalado =="
 fi
-report_progress 65 github_cli "GitHub CLI oficial pronto"
+report_progress 65 github_cli "GitHub CLI pronto; preparando Gemini CLI"
 
 if command -v gemini >/dev/null 2>&1; then
   echo "== Gemini CLI já está instalado =="
@@ -51,7 +51,7 @@ else
   echo "== Instalando Gemini CLI oficial =="
   npm install --global @google/gemini-cli
 fi
-report_progress 80 gemini_cli "Gemini CLI oficial pronto"
+report_progress 80 gemini_cli "Gemini CLI pronto; preparando Gemini API CLI"
 
 if command -v gemini-api >/dev/null 2>&1; then
   echo "== Gemini API CLI já está instalado =="
@@ -62,7 +62,7 @@ else
   GEMINI_INSTALL_DIR=/usr/local/bin bash /tmp/gemini-api-install.sh
   rm -f /tmp/gemini-api-install.sh
 fi
-report_progress 94 gemini_api "Gemini API CLI oficial pronto"
+report_progress 94 gemini_api "Gemini API CLI pronto; executando verificação final"
 rm -f /tmp/nodesource_setup.sh
 
 echo "== Verificando as ferramentas de IA e programação =="
