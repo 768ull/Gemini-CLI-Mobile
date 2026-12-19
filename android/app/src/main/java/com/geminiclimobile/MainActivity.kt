@@ -8,10 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -111,7 +109,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
         scope.launch {
             try {
                 if (!isDebianInstalled(app)) {
-                    app.setSetupStage("debian", "Baixando e instalando Debian ARM64")
+                    app.setSetupStage("debian", "Baixando e instalando Debian ARM64", startPercent = 5)
                     app.appendTerminalLog("> pr-cli install debian\n")
                     operation = "Instalando Debian ARM64 automaticamente"
                     val linuxCode = runPrCli(
@@ -146,7 +144,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 )
 
                 if (checkCode != 0) {
-                    app.setSetupStage("base", "Instalando pacotes Linux e ferramentas de programação")
+                    app.setSetupStage("base", "Instalando pacotes Linux e ferramentas de programação", startPercent = 22)
                     operation = "Instalando ferramentas Linux e CLIs oficiais"
                     app.appendTerminalLog("> bash install-gemini-tools.sh\n")
                     val installScript = context.assets.open("install-gemini-tools.sh")

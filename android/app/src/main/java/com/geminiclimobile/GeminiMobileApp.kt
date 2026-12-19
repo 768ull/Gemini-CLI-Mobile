@@ -51,7 +51,7 @@ class GeminiMobileApp : Application(), ProotHost {
         terminalExecutionLog = (terminalExecutionLog + text).takeLast(120_000)
     }
 
-    fun setSetupStage(key: String, label: String) {
+    fun setSetupStage(key: String, label: String, startPercent: Int? = null) {
         val index = setupTasks.indexOfFirst { it.key == key }
         if (index >= 0) {
             setupTasks = setupTasks.mapIndexed { itemIndex, item ->
@@ -62,6 +62,7 @@ class GeminiMobileApp : Application(), ProotHost {
                 })
             }
         }
+        if (startPercent != null) setupPercent = maxOf(setupPercent, startPercent.coerceIn(0, 100))
         setupCurrentStep = label
     }
 

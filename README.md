@@ -33,6 +33,8 @@ A engine Android PRoot é integrada como submódulo em third_party/pr, fixada em
 
 Não é necessário digitar comandos para instalar ou iniciar os dois CLIs. É necessária conexão à internet e espaço livre para o Debian, Node.js e ferramentas. A primeira instalação baixa os componentes e pode levar algum tempo.
 
+A tela inicial apresenta uma porcentagem geral calculada pelas etapas concluídas (Debian, pacotes Linux/ferramentas, Node.js, GitHub CLI, Gemini CLI, Gemini API CLI e verificação final), além de indicar o item em andamento e os itens pendentes. O instalador Debian não fornece uma porcentagem uniforme de bytes para todos os downloads; por isso, o indicador é por etapas, não uma falsa medição exata de cada arquivo. O item **Execução do Terminal em Tempo Real** abre uma página separada para acompanhar os comandos, mensagens e saída do instalador sem ocupar a tela inicial.
+
 ### Autenticação e GitHub
 
 A instalação é automática, mas as contas continuam exigindo aprovação do titular:

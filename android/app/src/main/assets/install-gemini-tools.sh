@@ -3,9 +3,14 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
+report_progress() {
+  printf "\\n__GEMINI_INSTALL_PROGRESS__|%s|%s|%s\\n" "$1" "$2" "$3"
+}
+
 echo "== Atualizando os pacotes Debian =="
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl wget bash xz-utils tar gnupg git openssh-client build-essential cmake pkg-config python3 python3-venv
+report_progress 35 base "Pacotes Linux, Git, SSH, Python e ferramentas de compilação instalados"
 
 echo "== Verificando Node.js =="
 needs_node=1
@@ -25,6 +30,7 @@ fi
 
 node --version
 npm --version
+report_progress 50 node "Node.js 22 e npm verificados"
 
 echo "== Instalando GitHub CLI oficial, se necessário =="
 if ! command -v gh >/dev/null 2>&1; then
@@ -37,6 +43,7 @@ if ! command -v gh >/dev/null 2>&1; then
 else
   echo "== GitHub CLI já está instalado =="
 fi
+report_progress 65 github_cli "GitHub CLI oficial pronto"
 
 if command -v gemini >/dev/null 2>&1; then
   echo "== Gemini CLI já está instalado =="
@@ -44,6 +51,7 @@ else
   echo "== Instalando Gemini CLI oficial =="
   npm install --global @google/gemini-cli
 fi
+report_progress 80 gemini_cli "Gemini CLI oficial pronto"
 
 if command -v gemini-api >/dev/null 2>&1; then
   echo "== Gemini API CLI já está instalado =="
@@ -54,6 +62,7 @@ else
   GEMINI_INSTALL_DIR=/usr/local/bin bash /tmp/gemini-api-install.sh
   rm -f /tmp/gemini-api-install.sh
 fi
+report_progress 94 gemini_api "Gemini API CLI oficial pronto"
 rm -f /tmp/nodesource_setup.sh
 
 echo "== Verificando as ferramentas de IA e programação =="
@@ -65,3 +74,4 @@ python3 --version
 cmake --version | head -n 1
 
 echo "Ambiente pronto: Gemini, Git, GitHub CLI e ferramentas de programação."
+report_progress 100 verify "Verificação final concluída; todos os componentes estão prontos"

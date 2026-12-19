@@ -21,6 +21,11 @@
         android:usesCleartextTraffic="false">
 
         <activity
+            android:name=".InstallationLogActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".TerminalActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
