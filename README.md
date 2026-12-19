@@ -11,6 +11,9 @@ Aplicativo Android nativo para executar Gemini CLI e Gemini API CLI em um ambien
 - Gemini API CLI instalado pelo release oficial Linux ARM64 com verificação SHA-256.
 - Instalação automática sob demanda do Debian ARM64, Node.js e CLIs oficiais ao tocar em Abrir.
 - Atalhos para abrir Gemini CLI, Gemini API CLI e um terminal Linux geral sem digitar comandos.
+- Git e GitHub CLI oficial (gh) instalados automaticamente com ferramentas de programação ARM64.
+- Conexão GitHub por login oficial no navegador/device flow, com gh auth setup-git para Git HTTPS.
+- Atalhos para os aplicativos Android e sites oficiais do Google Gemini e GitHub.
 - Fontes dos dois CLIs fornecidos preservadas como submódulos em third_party/.
 
 ## Como o Linux funciona
@@ -30,9 +33,29 @@ A engine Android PRoot é integrada como submódulo em third_party/pr, fixada em
 
 Não é necessário digitar comandos para instalar ou iniciar os dois CLIs. É necessária conexão à internet e espaço livre para o Debian, Node.js e ferramentas. A primeira instalação baixa os componentes e pode levar algum tempo.
 
-### Autenticação
+### Autenticação e GitHub
 
-A instalação é automática, mas a autenticação continua vinculada à sua conta. Na primeira execução, o Gemini CLI pode solicitar login com Google. O Gemini API CLI inicia automaticamente seu próprio fluxo de autenticação e pode solicitar uma chave da Gemini API.
+A instalação é automática, mas as contas continuam exigindo aprovação do titular:
+
+- **Gemini CLI:** login oficial com Google, chave Gemini API ou Vertex AI, conforme o tipo de conta. As credenciais ficam no ambiente privado do aplicativo.
+- **GitHub CLI:** toque em **Conectar conta GitHub**. O gh auth login inicia o fluxo oficial de autenticação web/device. Conclua a aprovação na página do GitHub indicada no terminal. Em seguida, o aplicativo executa gh auth setup-git para conectar o Git ao login HTTPS.
+- **GitHub Mobile e Gemini:** os botões abrem os aplicativos oficiais se já estiverem instalados; caso contrário, abrem as páginas oficiais da Play Store.
+
+O app instala Git, GitHub CLI (gh), OpenSSH, compiladores básicos, CMake e Python 3 no Debian ARM64. Depois da conexão, o terminal já permite trabalhar com gh repo, gh issue, gh pr, Git, branches, clone, commit, push e pull. O app não cria tokens por você: a autorização é concedida diretamente ao GitHub e armazenada dentro do diretório privado do app, sem inserir credenciais no repositório.
+
+## Serviços e servidores oficiais
+
+O Gemini CLI instalado é o pacote oficial @google/gemini-cli; o Gemini API CLI vem do projeto oficial google-gemini/gemini-api-cli. Eles se conectam diretamente aos serviços/API do Google usando os fluxos oficiais de autenticação, sem um proxy de terceiros configurado pelo aplicativo.
+
+Atalhos oficiais:
+- Site do Gemini: https://gemini.google.com/app
+- Aplicativo Gemini para Android: https://play.google.com/store/apps/details?id=com.google.android.apps.bard
+- Documentação da Gemini API: https://ai.google.dev/gemini-api/docs
+- Google AI Studio para criar uma chave: https://aistudio.google.com/app/apikey
+- GitHub: https://github.com
+- Aplicativo GitHub para Android: https://play.google.com/store/apps/details?id=com.github.android
+
+O botão de aplicativo tenta abrir o pacote Android oficial já instalado no telefone; se ele não estiver presente, abre sua página oficial na Play Store.
 
 ## Os dois CLIs
 

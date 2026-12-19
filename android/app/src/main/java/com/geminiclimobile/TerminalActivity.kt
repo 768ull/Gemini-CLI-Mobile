@@ -47,6 +47,8 @@ class TerminalActivity : ComponentActivity() {
                 val safeCommand = when (command) {
                     "gemini" -> "exec gemini"
                     "gemini-api" -> "gemini-api whoami >/dev/null 2>&1 || gemini-api auth login || exit; exec gemini-api"
+                    "github-login" -> "if gh auth status --hostname github.com >/dev/null 2>&1; then echo GitHub-ja-conectado; else gh auth login --hostname github.com --git-protocol https --web; fi; if gh auth status --hostname github.com >/dev/null 2>&1; then gh auth setup-git; echo Git-configurado-para-GitHub; fi; exec bash -l"
+                    "github-cli" -> "echo GitHub-CLI-e-Git-prontos; gh auth status --hostname github.com 2>&1 || true; echo Use-gh-repo-gh-issue-gh-pr-e-Git-normalmente; exec bash -l"
                     else -> "exec bash -l"
                 }
                 val prCli = java.io.File(app.prefixDir, "bin/pr-cli").absolutePath

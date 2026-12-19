@@ -1,6 +1,7 @@
 package com.geminiclimobile
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -78,6 +79,16 @@ private fun HomeScreen(app: GeminiMobileApp) {
             }
         )
     }
+    fun openOfficialUrl(url: String) {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+
+    fun openOfficialApp(packageName: String, playStoreUrl: String) {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+        if (launchIntent != null) context.startActivity(launchIntent)
+        else openOfficialUrl(playStoreUrl)
+    }
+
     fun openCliAutomatically(command: String, label: String) {
         if (busy || !app.bootstrapSucceeded) return
         busy = true
@@ -111,7 +122,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 operation = "Verificando os CLIs instalados"
                 val checkCode = runPrCli(
                     app = app,
-                    args = loginPrefix + "command -v gemini >/dev/null 2>&1 && command -v gemini-api >/dev/null 2>&1",
+                    args = loginPrefix + "command -v gemini >/dev/null 2>&1 && command -v gemini-api >/dev/null 2>&1 && command -v git >/dev/null 2>&1 && command -v gh >/dev/null 2>&1",
                     direct = true,
                     onOutput = ::appendOutput
                 )
@@ -249,6 +260,28 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 ) {
                     Text("Terminal Linux")
                 }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Programação e GitHub", fontWeight = FontWeight.SemiBold)
+                Text("O ambiente inclui Git, GitHub CLI (gh), SSH, Python 3, compiladores e CMake. Conecte sua conta uma vez para usar repositórios, branches, Issues, Pull Requests e Git por HTTPS.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { openCliAutomatically("github-login", "Conectar GitHub") }, enabled = !busy && app.bootstrapSucceeded, modifier = Modifier.fillMaxWidth()) { Text("Conectar conta GitHub") }
+                OutlinedButton(onClick = { openCliAutomatically("github-cli", "GitHub CLI") }, enabled = !busy && app.bootstrapSucceeded, modifier = Modifier.fillMaxWidth()) { Text("Abrir GitHub CLI e Git") }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Conexões oficiais", fontWeight = FontWeight.SemiBold)
+                Text("Acesse os serviços oficiais diretamente. Se o aplicativo Android já estiver instalado, ele será aberto; caso contrário, a página oficial da Play Store será mostrada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { openOfficialApp("com.google.android.apps.bard", "https://play.google.com/store/apps/details?id=com.google.android.apps.bard") }, modifier = Modifier.fillMaxWidth()) { Text("Abrir aplicativo oficial Gemini") }
+                OutlinedButton(onClick = { openOfficialUrl("https://gemini.google.com/app") }, modifier = Modifier.fillMaxWidth()) { Text("Site oficial Gemini") }
+                Button(onClick = { openOfficialApp("com.github.android", "https://play.google.com/store/apps/details?id=com.github.android") }, modifier = Modifier.fillMaxWidth()) { Text("Abrir aplicativo oficial GitHub") }
+                OutlinedButton(onClick = { openOfficialUrl("https://github.com") }, modifier = Modifier.fillMaxWidth()) { Text("Site oficial GitHub") }
+                OutlinedButton(onClick = { openOfficialUrl("https://aistudio.google.com/app/apikey") }, modifier = Modifier.fillMaxWidth()) { Text("Google AI Studio — chaves da API") }
+                OutlinedButton(onClick = { openOfficialUrl("https://ai.google.dev/gemini-api/docs") }, modifier = Modifier.fillMaxWidth()) { Text("Documentação oficial Gemini API") }
             }
         }
 

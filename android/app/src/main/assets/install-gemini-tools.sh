@@ -5,7 +5,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo "== Atualizando os pacotes Debian =="
 apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl bash xz-utils tar gnupg
+apt-get install -y --no-install-recommends ca-certificates curl wget bash xz-utils tar gnupg git openssh-client build-essential cmake pkg-config python3 python3-venv
 
 echo "== Verificando Node.js =="
 needs_node=1
@@ -26,6 +26,18 @@ fi
 node --version
 npm --version
 
+echo "== Instalando GitHub CLI oficial, se necessário =="
+if ! command -v gh >/dev/null 2>&1; then
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  printf "deb [arch=%s signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\\n" "$(dpkg --print-architecture)" > /etc/apt/sources.list.d/github-cli.list
+  apt-get update
+  apt-get install -y --no-install-recommends gh
+else
+  echo "== GitHub CLI já está instalado =="
+fi
+
 if command -v gemini >/dev/null 2>&1; then
   echo "== Gemini CLI já está instalado =="
 else
@@ -44,8 +56,12 @@ else
 fi
 rm -f /tmp/nodesource_setup.sh
 
-echo "== Verificando as duas ferramentas =="
+echo "== Verificando as ferramentas de IA e programação =="
 gemini --version
 gemini-api version
+git --version
+gh --version
+python3 --version
+cmake --version | head -n 1
 
-echo "Instalação finalizada. Os botões do aplicativo já podem abrir cada ferramenta automaticamente."
+echo "Ambiente pronto: Gemini, Git, GitHub CLI e ferramentas de programação."
