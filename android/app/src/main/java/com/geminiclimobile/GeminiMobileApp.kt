@@ -2,7 +2,9 @@ package com.geminiclimobile
 
 import android.app.Application
 import android.net.ConnectivityManager
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import id.or.oo.pr.engine.NetworkDns
 import id.or.oo.pr.engine.ProotHost
 import id.or.oo.pr.session.PrBootstrap
