@@ -252,6 +252,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
         if (sending) return
 
         val conversationBeforeSend = activeConversation
+        val sendingConversationId = activeConversation.id
         val userMessage = ChatMessage(
             role = "user",
             text = prompt,
@@ -285,7 +286,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         sendStatus = stage
                     }
                 }
-                val current = conversations.firstOrNull { it.id == activeConversationId } ?: withUser
+                val current = conversations.firstOrNull { it.id == sendingConversationId } ?: withUser
                 val updatedUser = current.messages.lastOrNull { it.role == "user" }?.copy(files = reply.uploadedFiles)
                 val messages = current.messages.toMutableList()
                 if (updatedUser != null && messages.isNotEmpty()) messages[messages.lastIndex] = updatedUser
@@ -360,12 +361,14 @@ private fun HomeScreen(app: GeminiMobileApp) {
     LaunchedEffect(Unit) {
         if (SecureApiKeyStore.hasKey(context)) {
             apiKeySaved = true
+            app.syncGeminiKeyToDebian()
             SecureApiKeyStore.get(context)?.let { refreshModels(it) }
         }
     }
 
     ModalNavigationDrawer(
-        drawerState = drawerState,\n        drawerContent = {
+        drawerState = drawerState,
+        drawerContent = {
             ModalDrawerSheet {
                 Column(
                     modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -379,7 +382,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     NavigationDrawerItem(
                         label = { Text("⚙  Configurações") },
                         selected = false,
-                        onClick = { keyDialogOpen = true; apiKeyInput = "" }
+                        onClick = { scope.launch { drawerState.close() }; keyDialogOpen = true; apiKeyInput = "" }
                     )
                     NavigationDrawerItem(
                         label = { Text("▣  Preparar ambiente e ferramentas") },
@@ -483,6 +486,17 @@ openTerminal("gemini-api") }
                             if (environmentBusy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
                             else Text("Preparar ambiente e instalar tudo")
                         }
+                    }
+                }
+            } else if (app.environmentPrepared) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Ambiente completo e pronto", fontWeight = FontWeight.SemiBold)
+                            Text("100%", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
+                        Text("Debian • Git/GitHub CLI • Node.js • Gemini CLI • Gemini API CLI", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             } else if (app.setupIsRunning || app.setupPercent in 1..99) {
