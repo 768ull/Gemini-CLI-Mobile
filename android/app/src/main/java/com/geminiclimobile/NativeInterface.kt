@@ -89,12 +89,14 @@ internal fun NativePageHeader(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
                 modelSelector()
             }
             androidx.compose.material3.TextButton(
