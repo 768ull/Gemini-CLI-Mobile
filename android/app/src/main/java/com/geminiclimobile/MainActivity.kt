@@ -1448,6 +1448,7 @@ internal suspend fun prepareEnvironment(context: Context, app: GeminiMobileApp) 
             if (code != 0) throw IllegalStateException("A instalação do Debian terminou com código $code.")
         }
         app.installAndroidBrowserBridge()
+        app.syncCliApiKeyToDebian()
         val prCli = File(app.prefixDir, "bin/pr-cli").absolutePath
         val loginPrefix = listOf(prCli, "login", "debian", "--user", "root", "--", "/bin/bash", "-lc")
         app.setSetupStage("base", "Verificando as ferramentas instaladas")
