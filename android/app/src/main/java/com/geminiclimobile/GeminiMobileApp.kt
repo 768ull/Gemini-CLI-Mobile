@@ -151,7 +151,7 @@ class GeminiMobileApp : Application(), ProotHost {
             appendLine("TARGET=/root/.config/gemini-cli-mobile")
             appendLine("mkdir -p \"" + dollar + "TARGET\"")
             appendLine("TEMP=\"" + dollar + "TARGET/pending-browser-url.tmp\"")
-            appendLine("printf \'%s\\\\n\' \"" + dollar + "URL\" > \"" + dollar + "TEMP\"")
+            appendLine("printf '%s' \"" + dollar + "URL\" > \"" + dollar + "TEMP\"")
             appendLine("chmod 600 \"" + dollar + "TEMP\"")
             appendLine("mv -f \"" + dollar + "TEMP\" \"" + dollar + "TARGET/pending-browser-url\"")
             appendLine("exit 0")
