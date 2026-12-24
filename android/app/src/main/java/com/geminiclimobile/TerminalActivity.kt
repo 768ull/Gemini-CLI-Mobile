@@ -27,7 +27,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import id.or.oo.pr.engine.ProotLauncher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.TerminalEmulatorFactory
 
@@ -41,13 +44,17 @@ class TerminalActivity : ComponentActivity() {
 
         val app = application as GeminiMobileApp
         val command = intent.getStringExtra(EXTRA_COMMAND)
+        if (command == "gemini" || command == "gemini-api") {
+            app.installAndroidBrowserBridge()
+            app.clearPendingBrowserUrl()
+        }
         val session = try {
             if (command == null) {
                 ProotLauncher(app).startSession("debian", rows = 40, cols = 120)
             } else {
                 val safeCommand = when (command) {
-                    "gemini" -> "unset GEMINI_API_KEY GOOGLE_API_KEY; exec gemini"
-                    "gemini-api" -> "unset GEMINI_API_KEY GOOGLE_API_KEY; gemini-api whoami >/dev/null 2>&1 || gemini-api auth login || exit; exec gemini-api"
+                    "gemini" -> "export PATH=/usr/local/bin:$PATH; unset GEMINI_API_KEY GOOGLE_API_KEY; exec gemini"
+                    "gemini-api" -> "export PATH=/usr/local/bin:$PATH; unset GEMINI_API_KEY GOOGLE_API_KEY; gemini-api whoami >/dev/null 2>&1 || gemini-api auth login || exit; exec gemini-api"
                     "github-login" -> "if gh auth status --hostname github.com >/dev/null 2>&1; then echo GitHub-ja-conectado; else gh auth login --hostname github.com --git-protocol https --web; fi; if gh auth status --hostname github.com >/dev/null 2>&1; then gh auth setup-git; echo Git-configurado-para-GitHub; fi; exec bash -l"
                     "github-cli" -> "echo GitHub-CLI-e-Git-prontos; gh auth status --hostname github.com 2>&1 || true; echo Use-gh-repo-gh-issue-gh-pr-e-Git-normalmente; exec bash -l"
                     else -> "exec bash -l"
@@ -71,6 +78,20 @@ class TerminalActivity : ComponentActivity() {
             return
         }
         activeSession = session
+
+        if (command == "gemini" || command == "gemini-api") {
+            lifecycleScope.launch {
+                while (isActive) {
+                    val loginUrl = withContext(Dispatchers.IO) { app.takePendingBrowserUrl() }
+                    if (!loginUrl.isNullOrBlank()) {
+                        runCatching {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(loginUrl)))
+                        }
+                    }
+                    delay(250)
+                }
+            }
+        }
 
         val terminalEmulator = TerminalEmulatorFactory.create(
             looper = android.os.Looper.getMainLooper(),
