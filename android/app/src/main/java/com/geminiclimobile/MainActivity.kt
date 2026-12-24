@@ -179,7 +179,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var showHiddenChats by remember { mutableStateOf(false) }
     var clearHistoryConfirm by remember { mutableStateOf(false) }
     var voiceListening by remember { mutableStateOf(false) }
-    var voiceDialogOpen by remember { mutableStateOf(false) }
+    var voiceStatus by remember { mutableStateOf("Ouvindo sua voz...") }
+    var voiceBaseComposer by remember { mutableStateOf("") }
     var renameTargetId by remember { mutableStateOf<String?>(null) }
     var renameChatTitle by remember { mutableStateOf("") }
     var deleteTargetId by remember { mutableStateOf<String?>(null) }
@@ -191,6 +192,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var immersiveFullscreen by remember { mutableStateOf(UiPreferences.isImmersiveEnabled(context)) }
     var thinkingMode by remember { mutableStateOf(false) }
     var researchMode by remember { mutableStateOf("normal") }
+    var webSearchEnabled by remember { mutableStateOf(false) }
+    var deepResearchEnabled by remember { mutableStateOf(false) }
     var apiKeyInput by remember { mutableStateOf("") }
     var apiKeySaved by remember { mutableStateOf(SecureApiKeyStore.hasKey(context)) }
     var keySaving by remember { mutableStateOf(false) }
@@ -293,6 +296,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
         composer = ""
         pendingFiles = emptyList()
         researchMode = "normal"
+        webSearchEnabled = false
+        deepResearchEnabled = false
         notice = if (temporary) "🕶️ Chat temporário: esta conversa não será salva na Biblioteca." else ""
     }
 
@@ -374,59 +379,73 @@ private fun HomeScreen(app: GeminiMobileApp) {
         }
     }
 
+    fun stopSpeechRecognition() {
+        voiceStatus = "Finalizando reconhecimento..."
+        runCatching { speechRecognizer?.stopListening() }
+    }
+
     fun startSpeechRecognition() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            voiceDialogOpen = false
+            voiceListening = false
             notice = "O reconhecimento de voz não está disponível neste dispositivo."
             return
         }
-        voiceDialogOpen = true
+        voiceBaseComposer = composer
+        voiceListening = true
+        voiceStatus = "Ouvindo sua voz..."
         val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
         speechRecognizer?.destroy()
         speechRecognizer = recognizer
         recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { voiceListening = true; notice = "Pode falar..." }
-            override fun onBeginningOfSpeech() { voiceListening = true; notice = "Ouvindo..." }
+            override fun onReadyForSpeech(params: Bundle?) { voiceListening = true; voiceStatus = "Ouvindo sua voz..." }
+            override fun onBeginningOfSpeech() { voiceListening = true; voiceStatus = "Ouvindo no chat..." }
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() { voiceListening = false; notice = "Convertendo voz em texto..." }
+            override fun onEndOfSpeech() { voiceStatus = "Convertendo fala em texto..." }
             override fun onError(error: Int) {
                 voiceListening = false
-                voiceDialogOpen = false
+                voiceStatus = ""
                 notice = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH -> "Não consegui reconhecer a fala."
                     SpeechRecognizer.ERROR_AUDIO -> "Falha ao capturar o áudio."
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permita o acesso ao microfone."
+                    SpeechRecognizer.ERROR_CLIENT -> "Ditado interrompido."
                     else -> "O reconhecimento de voz foi interrompido."
                 }
             }
             override fun onResults(results: Bundle?) {
-                voiceListening = false
-                voiceDialogOpen = false
-                val recognized = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull().orEmpty()
+                val recognized = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 if (recognized.isNotBlank()) {
-                    composer = listOf(composer, recognized).filter { it.isNotBlank() }.joinToString(" ")
+                    composer = listOf(voiceBaseComposer, recognized).filter { it.isNotBlank() }.joinToString(" ")
                     notice = "Voz convertida em mensagem."
                 } else {
                     notice = "Nenhuma fala foi reconhecida."
                 }
+                voiceListening = false
+                voiceStatus = ""
             }
-            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onPartialResults(partialResults: Bundle?) {
+                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (partial.isNotBlank()) composer = listOf(voiceBaseComposer, partial).filter { it.isNotBlank() }.joinToString(" ")
+            }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
-        recognizer.startListening(intent)
+        runCatching { recognizer.startListening(intent) }.onFailure {
+            voiceListening = false
+            voiceStatus = ""
+            notice = it.message ?: "Não foi possível iniciar o microfone."
+        }
     }
 
     val microphonePermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) startSpeechRecognition() else notice = "Permissão de microfone negada."
+        if (granted) startSpeechRecognition() else { voiceListening = false; notice = "Permissão de microfone negada." }
     }
 
     val filePicker = rememberLauncherForActivityResult(
@@ -494,7 +513,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
     }
 
     DisposableEffect(Unit) {
-        onDispose { speechRecognizer?.destroy() }
+        onDispose { speechRecognizer?.cancel(); speechRecognizer?.destroy() }
     }
 
     fun sendMessage() {
@@ -522,8 +541,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
         val conversationBeforeSend = activeConversation
         val sendingConversationId = activeConversation.id
         val sendingIsTemporary = temporaryChat
-        val useWebSearch = researchMode == "web"
-        val useDeepResearch = researchMode == "deep"
+        val useWebSearch = webSearchEnabled || researchMode == "browser"
+        val useDeepResearch = deepResearchEnabled
         val webContextForRequest = browserContextForSend
         browserContextForSend = ""
         val userMessage = ChatMessage(
@@ -543,6 +562,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
         composer = ""
         pendingFiles = emptyList()
         researchMode = "normal"
+        webSearchEnabled = false
+        deepResearchEnabled = false
         sending = true
         sendStatus = "Preparando mensagem..."
 
@@ -1439,17 +1460,20 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (voiceListening) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("●  Ouvindo sua voz...", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                            TextButton(onClick = { speechRecognizer?.stopListening(); voiceListening = false }) { Text("Parar") }
+                        Row(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f), RoundedCornerShape(13.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("▂ ▅ ▃ ▆", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+                                Text(voiceStatus, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                            }
+                            TextButton(onClick = { stopSpeechRecognition() }) { Text("Parar") }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { researchMode = if (researchMode == "web") "normal" else "web" }, enabled = !sending) {
-                            Text(if (researchMode == "web") "🌐 Web ✓" else "🌐 Web", color = if (researchMode == "web") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { webSearchEnabled = !webSearchEnabled }, enabled = !sending) {
+                            Text(if (webSearchEnabled) "🌐 Web ✓" else "🌐 Web", color = if (webSearchEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(onClick = { researchMode = if (researchMode == "deep") "normal" else "deep" }, enabled = !sending) {
-                            Text(if (researchMode == "deep") "🧠 Deep Research ✓" else "🧠 Deep Research", color = if (researchMode == "deep") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { deepResearchEnabled = !deepResearchEnabled }, enabled = !sending) {
+                            Text(if (deepResearchEnabled) "🧠 Deep ✓" else "🧠 Deep", color = if (deepResearchEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (pendingFiles.isNotEmpty()) {
@@ -1471,19 +1495,22 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         }
                     }
 
-                    if (researchMode != "normal") {
+                    if (researchMode == "browser") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                when (researchMode) {
-                                    "deep" -> "🧠 Deep Research ativado"
-                                    "browser" -> "🌐 Pesquisa com navegador ativada"
-                                    else -> "🌐 Pesquisa na Web ativada"
-                                },
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Text("🌐 Navegador WebView ativado", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             TextButton(onClick = { researchMode = "normal" }) { Text("×") }
+                        }
+                    }
+                    if (webSearchEnabled) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("🌐 Pesquisa na Web ativada", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            TextButton(onClick = { webSearchEnabled = false }) { Text("×") }
+                        }
+                    }
+                    if (deepResearchEnabled) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("🧠 Deep Research ativado", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            TextButton(onClick = { deepResearchEnabled = false }) { Text("×") }
                         }
                     }
                     if (thinkingMode) {
@@ -1563,7 +1590,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                 DropdownMenuItem(
                                     text = { Text("🧠  Deep Research") },
                                     onClick = {
-                                        researchMode = "deep"
+                                        deepResearchEnabled = !deepResearchEnabled
                                         attachmentMenuOpen = false
                                     }
                                 )
@@ -1594,16 +1621,20 @@ private fun HomeScreen(app: GeminiMobileApp) {
 
                         TextButton(
                             onClick = {
-                                val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
-                                if (permission == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                    startSpeechRecognition()
+                                if (voiceListening) {
+                                    stopSpeechRecognition()
                                 } else {
-                                    microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                                    val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+                                    if (permission == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                        startSpeechRecognition()
+                                    } else {
+                                        microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
                                 }
                             },
                             enabled = !sending
                         ) {
-                            Text("🎙️", fontSize = (20f * buttonScale).sp)
+                            Text(if (voiceListening) "■" else "🎙️", fontSize = (20f * buttonScale).sp, color = if (voiceListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                         }
 
                         Button(
@@ -1628,38 +1659,6 @@ private fun HomeScreen(app: GeminiMobileApp) {
             }
             }
 
-        }
-    }
-
-    if (voiceDialogOpen) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { speechRecognizer?.cancel(); voiceListening = false; voiceDialogOpen = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12), shape = RoundedCornerShape(0.dp)) {
-                Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(modifier = Modifier.size(8.dp).background(if (voiceListening) Color(0xFF10B981) else Color(0xFF64748B), CircleShape))
-                            Text("Voz · Gemini CLI Mobile", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                        }
-                        TextButton(onClick = { speechRecognizer?.cancel(); voiceListening = false; voiceDialogOpen = false }) { Text("✕", color = Color.White, fontSize = 20.sp) }
-                    }
-                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Box(modifier = Modifier.size(176.dp).background(Brush.radialGradient(listOf(Color(0xFF6D4AFF).copy(alpha = 0.38f), Color(0xFF2563EB).copy(alpha = 0.12f), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
-                            Box(modifier = Modifier.size(136.dp).background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF2563EB))), CircleShape), contentAlignment = Alignment.Center) { NativeBrandLogo(size = 72.dp) }
-                        }
-                        Spacer(modifier = Modifier.height(28.dp))
-                        Text(if (voiceListening) "Ouvindo..." else "Preparando o microfone...", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text("Fale sua mensagem. O texto reconhecido será colocado no compositor.", color = Color(0xFFB9C0D0), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { speechRecognizer?.cancel(); voiceListening = false; voiceDialogOpen = false }) { Text("Cancelar", color = Color.White) }
-                        Spacer(modifier = Modifier.size(12.dp))
-                        Button(onClick = { speechRecognizer?.stopListening(); voiceDialogOpen = false; voiceListening = false }) { Text("Encerrar captura") }
-                    }
-                }
-            }
         }
     }
 
