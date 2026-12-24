@@ -668,18 +668,10 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             Text("Gemini CLI Mobile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("Mobile · Android nativo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(
-                            onClick = { drawerSearchOpen = !drawerSearchOpen; drawerSearchText = "" },
-                            modifier = Modifier.size(48.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                        ) {
-                            Text(if (drawerSearchOpen) "✕" else "⌕", fontSize = 21.sp, maxLines = 1)
+                        TextButton(onClick = { drawerSearchOpen = !drawerSearchOpen; drawerSearchText = "" }) {
+                            Text(if (drawerSearchOpen) "✕" else "⌕", fontSize = 21.sp)
                         }
-                        TextButton(
-                            onClick = { scope.launch { drawerState.close() } },
-                            modifier = Modifier.size(48.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                        ) { Text("×", fontSize = 23.sp, maxLines = 1) }
+                        TextButton(onClick = { scope.launch { drawerState.close() } }) { Text("×", fontSize = 23.sp) }
                     }
                     if (drawerSearchOpen) {
                         OutlinedTextField(
@@ -890,8 +882,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         Box {
                             TextButton(
                                 onClick = { modelMenuOpen = true },
-                                modifier = Modifier.heightIn(min = 40.dp),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                                modifier = Modifier.height(24.dp)
                             ) {
                                 Text(
                                     when (selectedModel) {
@@ -901,8 +893,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    maxLines = 1
                                 )
                             }
                             DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
@@ -1317,49 +1308,109 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    NativeFeatureCard(
-                                        modifier = Modifier.weight(1f),
-                                        icon = "🖥️",
-                                        title = "Terminal Linux",
-                                        description = "Abrir o ambiente Linux",
-                                        onClick = { openTerminal() }
-                                    )
-                                    NativeFeatureCard(
-                                        modifier = Modifier.weight(1f),
-                                        icon = "⚙️",
-                                        title = "Instalação",
-                                        description = "Acompanhar etapas",
-                                        onClick = {
-                                            context.startActivity(Intent(context, InstallationLogActivity::class.java))
+                                    Card(
+                                        modifier = Modifier.weight(1f).heightIn(min = 108.dp),
+                                        shape = RoundedCornerShape(19.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                                    ) {
+                                        TextButton(
+                                            onClick = { openTerminal() },
+                                            modifier = Modifier.fillMaxSize().padding(10.dp),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                                                horizontalAlignment = Alignment.Start
+                                            ) {
+                                                Text("🖥️", fontSize = 25.sp)
+                                                Text("Terminal Linux", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                                Text("Abrir o ambiente Linux", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
-                                    )
+                                    }
+                                    Card(
+                                        modifier = Modifier.weight(1f).heightIn(min = 108.dp),
+                                        shape = RoundedCornerShape(19.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                context.startActivity(Intent(context, InstallationLogActivity::class.java))
+                                            },
+                                            modifier = Modifier.fillMaxSize().padding(10.dp),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                                                horizontalAlignment = Alignment.Start
+                                            ) {
+                                                Text("⚙️", fontSize = 25.sp)
+                                                Text("Instalação", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                                Text("Acompanhar etapas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    NativeFeatureCard(
-                                        modifier = Modifier.weight(1f),
-                                        icon = "🎨",
-                                        title = "Personalizar",
-                                        description = "Tema e cores do app",
-                                        onClick = {
-                                            personalizePageOpen = true
-                                            libraryPageOpen = false
-                                            settingsPageOpen = false
+                                    Card(
+                                        modifier = Modifier.weight(1f).heightIn(min = 108.dp),
+                                        shape = RoundedCornerShape(19.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                personalizePageOpen = true
+                                                libraryPageOpen = false
+                                                settingsPageOpen = false
+                                            },
+                                            modifier = Modifier.fillMaxSize().padding(10.dp),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                                                horizontalAlignment = Alignment.Start
+                                            ) {
+                                                Text("🎨", fontSize = 25.sp)
+                                                Text("Personalizar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                                Text("Tema e cores do app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
-                                    )
-                                    NativeFeatureCard(
-                                        modifier = Modifier.weight(1f),
-                                        icon = "🌐",
-                                        title = "Pesquisar na Web",
-                                        description = "Usar pesquisa com IA",
-                                        onClick = {
-                                            researchMode = if (researchMode == "web") "normal" else "web"
-                                            notice = if (researchMode == "web") "Pesquisa na Web ativada. A resposta continuará sendo gerada pelo modelo selecionado."
-                                                else "Pesquisa na Web desativada."
+                                    }
+                                    Card(
+                                        modifier = Modifier.weight(1f).heightIn(min = 108.dp),
+                                        shape = RoundedCornerShape(19.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                researchMode = if (researchMode == "web") "normal" else "web"
+                                                notice = if (researchMode == "web") "Pesquisa na Web ativada. A resposta continuará sendo gerada pelo modelo selecionado."
+                                                    else "Pesquisa na Web desativada."
+                                            },
+                                            modifier = Modifier.fillMaxSize().padding(10.dp),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                                                horizontalAlignment = Alignment.Start
+                                            ) {
+                                                Text("🌐", fontSize = 25.sp)
+                                                Text("Pesquisar na Web", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                                Text("Usar pesquisa com IA", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -1532,11 +1583,9 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         Box {
                             TextButton(
                                 onClick = { attachmentMenuOpen = true },
-                                modifier = Modifier.size(48.dp),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                 enabled = !sending
                             ) {
-                                Text("＋", fontSize = (28f * buttonScale).sp, fontWeight = FontWeight.Light, maxLines = 1)
+                                Text("＋", fontSize = (28f * buttonScale).sp, fontWeight = FontWeight.Light)
                             }
                             DropdownMenu(
                                 expanded = attachmentMenuOpen,
@@ -1619,16 +1668,14 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                     }
                                 }
                             },
-                            modifier = Modifier.size(48.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                             enabled = !sending
                         ) {
-                            Text(if (voiceListening) "■" else "🎙️", fontSize = (20f * buttonScale).sp, color = if (voiceListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                            Text(if (voiceListening) "■" else "🎙️", fontSize = (20f * buttonScale).sp, color = if (voiceListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                         }
 
                         Button(
                             onClick = { sendMessage() },
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size((40f * buttonScale).dp),
                             shape = CircleShape,
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                             enabled = !sending && (composer.isNotBlank() || pendingFiles.isNotEmpty())
@@ -1737,11 +1784,7 @@ private fun ChatActionsMenu(
 ) {
     var expanded by remember(conversation.id) { mutableStateOf(false) }
     Box {
-        TextButton(
-            onClick = { expanded = true },
-            modifier = Modifier.size(48.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-        ) { Text("⋮", fontSize = 22.sp, maxLines = 1) }
+        TextButton(onClick = { expanded = true }) { Text("⋮", fontSize = 22.sp) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(if (conversation.pinned) "📌 Desafixar" else "📌 Fixar") },
