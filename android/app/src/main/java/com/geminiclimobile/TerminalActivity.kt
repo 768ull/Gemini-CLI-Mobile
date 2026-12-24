@@ -54,6 +54,7 @@ class TerminalActivity : ComponentActivity() {
             } else {
                 val safeCommand = when (command) {
                     "gemini" -> "export PATH=/usr/local/bin:$PATH; unset GEMINI_API_KEY GOOGLE_API_KEY; exec gemini"
+                    "gemini-key" -> "export PATH=/usr/local/bin:$PATH; source /root/.config/gemini-cli-mobile/cli-api-key.env 2>/dev/null || { echo 'Configure primeiro a chave exclusiva do Gemini CLI nas Configurações.'; exit 1; }; unset GOOGLE_API_KEY; exec gemini"
                     "gemini-api" -> "export PATH=/usr/local/bin:$PATH; unset GEMINI_API_KEY GOOGLE_API_KEY; gemini-api whoami >/dev/null 2>&1 || gemini-api auth login || exit; exec gemini-api"
                     "github-login" -> "if gh auth status --hostname github.com >/dev/null 2>&1; then echo GitHub-ja-conectado; else gh auth login --hostname github.com --git-protocol https --web; fi; if gh auth status --hostname github.com >/dev/null 2>&1; then gh auth setup-git; echo Git-configurado-para-GitHub; fi; exec bash -l"
                     "github-cli" -> "echo GitHub-CLI-e-Git-prontos; gh auth status --hostname github.com 2>&1 || true; echo Use-gh-repo-gh-issue-gh-pr-e-Git-normalmente; exec bash -l"
@@ -133,6 +134,7 @@ class TerminalActivity : ComponentActivity() {
                             Text(
                                 when (command) {
                                     "gemini" -> "Gemini CLI · Login Google independente"
+                                    "gemini-key" -> "Gemini CLI · Chave de API independente"
                                     "gemini-api" -> "Gemini API CLI"
                                     "github-login" -> "Conectar GitHub"
                                     "github-cli" -> "GitHub CLI + Git"
