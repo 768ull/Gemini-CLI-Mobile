@@ -1198,6 +1198,87 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             if (!apiKeySaved) {
                                 OutlinedButton(onClick = { settingsPageOpen = true }) { Text("🔑  Configurar conexão") }
                             }
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Card(
+                                        modifier = Modifier.weight(1f).heightIn(min = 76.dp),
+                                        shape = RoundedCornerShape(18.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = { openTerminal() },
+                                            modifier = Modifier.fillMaxWidth().padding(4.dp)
+                                        ) {
+                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                                Text("🖥️", fontSize = 20.sp)
+                                                Text("Testar Terminal Linux", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                    }
+                                    Card(
+                                        modifier = Modifier.weight(1f).heightIn(min = 76.dp),
+                                        shape = RoundedCornerShape(18.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                context.startActivity(Intent(context, InstallationLogActivity::class.java))
+                                            },
+                                            modifier = Modifier.fillMaxWidth().padding(4.dp)
+                                        ) {
+                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                                Text("⚙️", fontSize = 20.sp)
+                                                Text("Ver instalação", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Card(
+                                        modifier = Modifier.weight(1f).heightIn(min = 76.dp),
+                                        shape = RoundedCornerShape(18.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                personalizePageOpen = true
+                                                libraryPageOpen = false
+                                                settingsPageOpen = false
+                                            },
+                                            modifier = Modifier.fillMaxWidth().padding(4.dp)
+                                        ) {
+                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                                Text("🎨", fontSize = 20.sp)
+                                                Text("Personalizar interface", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                    }
+                                    Card(
+                                        modifier = Modifier.weight(1f).heightIn(min = 76.dp),
+                                        shape = RoundedCornerShape(18.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                researchMode = if (researchMode == "web") "normal" else "web"
+                                                notice = if (researchMode == "web") "Pesquisa na Web ativada. A resposta continuará sendo gerada pelo modelo selecionado."
+                                                    else "Pesquisa na Web desativada."
+                                            },
+                                            modifier = Modifier.fillMaxWidth().padding(4.dp)
+                                        ) {
+                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                                Text("🌐", fontSize = 20.sp)
+                                                Text("Pesquisar na Web", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1209,6 +1290,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     ) {
                         Card(
                             modifier = Modifier.fillMaxWidth(0.92f),
+                            shape = RoundedCornerShape(22.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
