@@ -22,12 +22,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,8 +41,14 @@ class InstallationLogActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         UiPreferences.applyTo(this)
         val app = application as GeminiMobileApp
+        val accent = Color(UiPreferences.getAccentColor(this))
+        val appScheme = when (UiPreferences.getTheme(this)) {
+            "light" -> lightColorScheme(primary = accent, background = Color(0xFFF8FAFC), surface = Color.White, surfaceVariant = Color(0xFFF1F5F9), onSurface = Color(0xFF0F172A), onSurfaceVariant = Color(0xFF475569))
+            "oled" -> darkColorScheme(primary = accent, background = Color.Black, surface = Color(0xFF060608), surfaceVariant = Color(0xFF101116), onSurface = Color(0xFFF8FAFC), onSurfaceVariant = Color(0xFFB4B8C2))
+            else -> darkColorScheme(primary = accent, background = Color(0xFF0D0F14), surface = Color(0xFF14171F), surfaceVariant = Color(0xFF1B1F2A), onSurface = Color(0xFFF1F5F9), onSurfaceVariant = Color(0xFF9CA3AF))
+        }
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            MaterialTheme(colorScheme = appScheme) {
                 val scope = rememberCoroutineScope()
                 val fullscreen = remember { mutableStateOf(UiPreferences.isImmersiveEnabled(this@InstallationLogActivity)) }
                 val scrollState = rememberScrollState()
@@ -60,6 +68,8 @@ class InstallationLogActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            NativeBrandLogo(size = 34.dp)
+                            Spacer(modifier = Modifier.padding(start = 4.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     "Execução do Terminal em Tempo Real",
