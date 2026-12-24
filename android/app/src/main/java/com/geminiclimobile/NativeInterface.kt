@@ -57,7 +57,8 @@ internal fun NativePageHeader(
     onNewChat: () -> Unit,
     onCycleTheme: () -> Unit,
     showBack: Boolean = true,
-    subtitle: String = "Gemini CLI Mobile"
+    subtitle: String = "Gemini CLI Mobile",
+    modelSelector: @Composable () -> Unit = {}
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -94,6 +95,7 @@ internal fun NativePageHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
+                modelSelector()
             }
             androidx.compose.material3.TextButton(
                 onClick = onTerminal,
