@@ -1244,19 +1244,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(11.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(MaterialTheme.colorScheme.primary, Color(0xFF3B82F6), Color(0xFF06B6D4))
-                                        ),
-                                        RoundedCornerShape(23.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("✦", color = Color.White, fontSize = 43.sp, fontWeight = FontWeight.Bold)
-                            }
+                            NativeBrandLogo(size = 72.dp)
                             Text(
                                 "Olá!",
                                 style = MaterialTheme.typography.headlineMedium,
