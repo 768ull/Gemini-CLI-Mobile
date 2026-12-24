@@ -18,7 +18,8 @@ data class ChatMessage(
     val text: String,
     val files: List<GeminiFileRef> = emptyList(),
     val attachmentNames: List<String> = emptyList(),
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val reaction: String? = null
 )
 
 data class ChatConversation(
@@ -73,6 +74,7 @@ object ChatHistoryStore {
                 put("role", message.role)
                 put("text", message.text)
                 put("createdAt", message.createdAt)
+                put("reaction", message.reaction ?: JSONObject.NULL)
                 put("attachmentNames", JSONArray(message.attachmentNames))
                 val files = JSONArray()
                 message.files.forEach { file ->
@@ -118,7 +120,8 @@ object ChatHistoryStore {
                         text = message.optString("text"),
                         files = files,
                         attachmentNames = names.ifEmpty { files.map { it.displayName } },
-                        createdAt = message.optLong("createdAt", 0L)
+                        createdAt = message.optLong("createdAt", 0L),
+                        reaction = message.optString("reaction").takeUnless { it.isBlank() || it == "null" }
                     )
                 )
             }
