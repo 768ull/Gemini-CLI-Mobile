@@ -6,40 +6,44 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun NativeBrandLogo(size: androidx.compose.ui.unit.Dp = 28.dp) {
+internal fun NativeBrandLogo(size: Dp = 28.dp) {
     val context = LocalContext.current
     val bitmap = remember(context) {
         runCatching {
@@ -49,13 +53,99 @@ internal fun NativeBrandLogo(size: androidx.compose.ui.unit.Dp = 28.dp) {
         }.getOrNull()
     }
     if (bitmap != null) {
-        Image(bitmap = bitmap, contentDescription = "Logotipo Gemini CLI Mobile", modifier = Modifier.size(size).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
+        Image(
+            bitmap = bitmap,
+            contentDescription = "Logotipo Gemini CLI Mobile",
+            modifier = Modifier.size(size),
+            contentScale = ContentScale.Fit
+        )
     } else {
-        Box(modifier = Modifier.size(size).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Color(0xFF3B82F6))), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-            Text("✦", color = Color.White, fontWeight = FontWeight.Bold)
+        Box(
+            modifier = Modifier.size(size).background(
+                Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Color(0xFF3B82F6))),
+                RoundedCornerShape(10.dp)
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("›", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp)
         }
     }
 }
+
+@Composable
+internal fun NativeIcon(
+    name: String,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    size: Dp = 22.dp
+) {
+    val vector: ImageVector = when (name) {
+        "menu" -> Icons.Outlined.Menu
+        "back" -> Icons.Outlined.ArrowBack
+        "new-chat", "rename" -> Icons.Outlined.Edit
+        "theme", "moon" -> Icons.Outlined.DarkMode
+        "sun" -> Icons.Outlined.LightMode
+        "oled" -> Icons.Outlined.Brightness6
+        "search" -> Icons.Outlined.Search
+        "close" -> Icons.Outlined.Close
+        "chat" -> Icons.Outlined.ChatBubbleOutline
+        "library" -> Icons.Outlined.LibraryBooks
+        "palette" -> Icons.Outlined.Palette
+        "activity" -> Icons.Outlined.Timeline
+        "terminal" -> Icons.Outlined.Code
+        "api", "upgrade" -> Icons.Outlined.Bolt
+        "settings" -> Icons.Outlined.Settings
+        "download" -> Icons.Outlined.Download
+        "more" -> Icons.Outlined.MoreVert
+        "pin" -> Icons.Outlined.PushPin
+        "hide" -> Icons.Outlined.VisibilityOff
+        "share" -> Icons.Outlined.Share
+        "delete" -> Icons.Outlined.DeleteOutline
+        "copy" -> Icons.Outlined.ContentCopy
+        "like" -> Icons.Outlined.ThumbUp
+        "dislike" -> Icons.Outlined.ThumbDown
+        "add", "attach" -> Icons.Outlined.Add
+        "camera" -> Icons.Outlined.PhotoCamera
+        "image" -> Icons.Outlined.Image
+        "file" -> Icons.Outlined.FolderOpen
+        "web" -> Icons.Outlined.Language
+        "deep", "model" -> Icons.Outlined.Psychology
+        "mic" -> Icons.Outlined.Mic
+        "send" -> Icons.Outlined.ArrowUpward
+        "key" -> Icons.Outlined.Key
+        "check" -> Icons.Outlined.Check
+        "history" -> Icons.Outlined.History
+        else -> Icons.Outlined.Circle
+    }
+    Icon(
+        imageVector = vector,
+        contentDescription = null,
+        modifier = modifier.size(size),
+        tint = tint
+    )
+}
+
+@Composable
+internal fun NativeDrawerLabel(
+    icon: String,
+    text: String,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        NativeIcon(icon, tint = iconTint, size = 21.dp)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 @Composable
 internal fun NativeDrawerItem(
     modifier: Modifier = Modifier,
@@ -64,15 +154,17 @@ internal fun NativeDrawerItem(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.13f) else Color.Transparent
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent
     ) {
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.material3.LocalContentColor provides
                     if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-            ) { label() }
+            ) {
+                label()
+            }
         }
     }
 }
@@ -83,72 +175,45 @@ internal fun NativePageHeader(
     buttonScale: Float,
     onBack: () -> Unit,
     onMenu: () -> Unit,
-    onTerminal: () -> Unit,
     onNewChat: () -> Unit,
     onCycleTheme: () -> Unit,
-    showBack: Boolean = true,
-    subtitle: String = "Gemini CLI Mobile",
-    modelSelector: @Composable () -> Unit = {}
+    showBack: Boolean = false
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-        shadowElevation = 2.dp
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            androidx.compose.material3.TextButton(
-                onClick = onMenu,
-                modifier = Modifier.size(48.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-            ) { Text("☰", fontSize = (20f * buttonScale).sp, maxLines = 1) }
+            IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) {
+                NativeIcon("menu", size = (23f * buttonScale).dp)
+            }
             if (showBack) {
-                androidx.compose.material3.TextButton(
-                    onClick = onBack,
-                    modifier = Modifier.size(48.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                ) { Text("‹", fontSize = (25f * buttonScale).sp, maxLines = 1) }
-            }
-            if (!showBack) NativeBrandLogo(size = 30.dp)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (subtitle.isNotBlank()) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
+                    NativeIcon("back", size = (21f * buttonScale).dp)
                 }
-                modelSelector()
+            } else {
+                NativeBrandLogo(size = 34.dp)
             }
-            androidx.compose.material3.TextButton(
-                onClick = onTerminal,
-                modifier = Modifier.size(48.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-            ) { Text("CLI", fontSize = (12f * buttonScale).sp, maxLines = 1) }
-            androidx.compose.material3.TextButton(
-                onClick = onNewChat,
-                modifier = Modifier.size(48.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-            ) { Text("＋", fontSize = (24f * buttonScale).sp, maxLines = 1) }
-            androidx.compose.material3.TextButton(
-                onClick = onCycleTheme,
-                modifier = Modifier.size(48.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-            ) { Text("◐", fontSize = (20f * buttonScale).sp, maxLines = 1) }
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            IconButton(onClick = onNewChat, modifier = Modifier.size(48.dp)) {
+                NativeIcon("new-chat", size = (22f * buttonScale).dp)
+            }
+            IconButton(onClick = onCycleTheme, modifier = Modifier.size(48.dp)) {
+                NativeIcon("theme", size = (22f * buttonScale).dp)
+            }
         }
     }
 }
@@ -172,15 +237,15 @@ internal fun AccentChoiceGrid(
         Triple("Verde", "green", accentColorFor("green")),
         Triple("Rosa", "pink", accentColorFor("pink"))
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         choices.chunked(2).forEach { rowChoices ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rowChoices.forEach { (label, key, color) ->
                     val isSelected = selected == key
                     Surface(
                         modifier = Modifier.weight(1f).clickable { onSelected(key) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                        shape = RoundedCornerShape(17.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)
                             else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
                             if (isSelected) 1.5.dp else 1.dp,
@@ -189,24 +254,20 @@ internal fun AccentChoiceGrid(
                         )
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier.size(28.dp).background(color, CircleShape)
-                            )
+                            Box(modifier = Modifier.size(42.dp).background(color, CircleShape))
                             Text(
                                 label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                             )
                         }
                     }
                 }
-                if (rowChoices.size == 1) Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
@@ -218,17 +279,17 @@ internal fun ThemeChoiceRow(
     onSelected: (String) -> Unit
 ) {
     val choices = listOf(
-        Triple("☀️", "Claro", "light"),
-        Triple("🌙", "Escuro", "dark"),
-        Triple("⚫", "OLED", "oled")
+        Triple("sun", "Claro", "light"),
+        Triple("moon", "Escuro", "dark"),
+        Triple("oled", "OLED", "oled")
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         choices.forEach { (icon, label, key) ->
             val isSelected = selected == key
             Surface(
-                modifier = Modifier.weight(1f).clickable { onSelected(key) },
-                shape = RoundedCornerShape(12.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                modifier = Modifier.weight(1f).heightIn(min = 82.dp).clickable { onSelected(key) },
+                shape = RoundedCornerShape(15.dp),
+                color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)
                     else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(
                     if (isSelected) 1.5.dp else 1.dp,
@@ -237,16 +298,15 @@ internal fun ThemeChoiceRow(
                 )
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(icon, fontSize = 18.sp)
+                    NativeIcon(icon, size = 23.dp)
                     Text(
                         label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                     )
                 }
@@ -260,34 +320,36 @@ internal fun NativeFeatureCard(
     modifier: Modifier = Modifier,
     icon: String,
     title: String,
-    description: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    iconTint: Color = MaterialTheme.colorScheme.primary
 ) {
     Card(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 132.dp),
-        shape = RoundedCornerShape(19.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        modifier = modifier.heightIn(min = 88.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f))
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalAlignment = Alignment.Start
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(icon, fontSize = 25.sp, maxLines = 1)
+            Box(
+                modifier = Modifier.size(54.dp).background(
+                    iconTint.copy(alpha = 0.10f),
+                    RoundedCornerShape(15.dp)
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                NativeIcon(icon, tint = iconTint, size = 27.dp)
+            }
             Text(
                 title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
         }
