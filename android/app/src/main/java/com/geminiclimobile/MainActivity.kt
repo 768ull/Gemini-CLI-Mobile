@@ -827,8 +827,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 },
                 showBack = libraryPageOpen || personalizePageOpen || settingsPageOpen,
                 subtitle = if (libraryPageOpen || personalizePageOpen || settingsPageOpen) "Mobile · Android nativo" else "",
-                modelSelector = if (!libraryPageOpen && !personalizePageOpen && !settingsPageOpen) {
-                    {
+                modelSelector = {
+                    if (!libraryPageOpen && !personalizePageOpen && !settingsPageOpen) {
                         Box {
                             TextButton(
                                 onClick = { modelMenuOpen = true },
@@ -860,11 +860,11 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             }
                         }
                     }
-                } else { {} }
+                }
             )
             if (libraryPageOpen) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(vertical = 8.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedTextField(
@@ -953,7 +953,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 }
             } else if (personalizePageOpen) {
                 Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
@@ -991,7 +991,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 }
             } else if (settingsPageOpen) {
                 Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
 
