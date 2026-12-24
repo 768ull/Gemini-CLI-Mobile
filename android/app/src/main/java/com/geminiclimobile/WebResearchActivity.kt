@@ -257,7 +257,7 @@ class WebResearchActivity : ComponentActivity() {
     }
 
     private fun loadNextResult() {
-        val next = pendingResults.removeFirstOrNull()
+        val next = pendingResults.pollFirst()
         if (next == null || collectedSources.size >= 5) {
             finishCollection()
             return
