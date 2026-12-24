@@ -13,13 +13,20 @@ data class GeminiFileRef(
     val uploadedAt: Long = System.currentTimeMillis()
 )
 
+data class ChatLocalAttachment(
+    val uri: String,
+    val displayName: String,
+    val mimeType: String
+)
+
 data class ChatMessage(
     val role: String,
     val text: String,
     val files: List<GeminiFileRef> = emptyList(),
     val attachmentNames: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
-    val reaction: String? = null
+    val reaction: String? = null,
+    val localAttachments: List<ChatLocalAttachment> = emptyList()
 )
 
 data class ChatConversation(
@@ -87,6 +94,15 @@ object ChatHistoryStore {
                     })
                 }
                 put("files", files)
+                val localAttachments = JSONArray()
+                message.localAttachments.forEach { attachment ->
+                    localAttachments.put(JSONObject().apply {
+                        put("uri", attachment.uri)
+                        put("displayName", attachment.displayName)
+                        put("mimeType", attachment.mimeType)
+                    })
+                }
+                put("localAttachments", localAttachments)
             })
         }
         put("messages", messages)
@@ -114,6 +130,20 @@ object ChatHistoryStore {
                 }
                 val attachmentNamesJson = message.optJSONArray("attachmentNames") ?: JSONArray()
                 val names = buildList { for (k in 0 until attachmentNamesJson.length()) add(attachmentNamesJson.optString(k)) }
+                val localAttachmentsJson = message.optJSONArray("localAttachments") ?: JSONArray()
+                val localAttachments = buildList {
+                    for (k in 0 until localAttachmentsJson.length()) {
+                        val attachment = localAttachmentsJson.optJSONObject(k) ?: continue
+                        val uri = attachment.optString("uri")
+                        if (uri.isNotBlank()) add(
+                            ChatLocalAttachment(
+                                uri = uri,
+                                displayName = attachment.optString("displayName", "Arquivo"),
+                                mimeType = attachment.optString("mimeType", "application/octet-stream")
+                            )
+                        )
+                    }
+                }
                 add(
                     ChatMessage(
                         role = message.optString("role", "user"),
@@ -121,7 +151,8 @@ object ChatHistoryStore {
                         files = files,
                         attachmentNames = names.ifEmpty { files.map { it.displayName } },
                         createdAt = message.optLong("createdAt", 0L),
-                        reaction = message.optString("reaction").takeUnless { it.isBlank() || it == "null" }
+                        reaction = message.optString("reaction").takeUnless { it.isBlank() || it == "null" },
+                        localAttachments = localAttachments
                     )
                 )
             }

@@ -45,7 +45,7 @@ internal fun NativeBrandLogo(size: androidx.compose.ui.unit.Dp = 28.dp) {
         }.getOrNull()
     }
     if (bitmap != null) {
-        Image(bitmap = bitmap, contentDescription = "Logotipo Gemini CLI Mobile", modifier = Modifier.size(size).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+        Image(bitmap = bitmap, contentDescription = "Logotipo Gemini CLI Mobile", modifier = Modifier.size(size).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
     } else {
         Box(modifier = Modifier.size(size).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Color(0xFF3B82F6))), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
             Text("✦", color = Color.White, fontWeight = FontWeight.Bold)

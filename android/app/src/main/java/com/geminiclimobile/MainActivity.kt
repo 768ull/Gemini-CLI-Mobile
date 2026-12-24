@@ -451,6 +451,14 @@ private fun HomeScreen(app: GeminiMobileApp) {
     val filePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
+        uris.forEach { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
         val newFiles = uris.mapNotNull { uri -> describeFile(context, uri) }
         pendingFiles = (pendingFiles + newFiles).distinctBy { it.uri }.take(8)
         if (uris.isNotEmpty() && newFiles.isEmpty()) notice = "Não foi possível ler os arquivos selecionados."
@@ -459,6 +467,14 @@ private fun HomeScreen(app: GeminiMobileApp) {
     val photosPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
+        uris.forEach { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
         val newFiles = uris.mapNotNull { uri -> describeFile(context, uri) }
         pendingFiles = (pendingFiles + newFiles).distinctBy { it.uri }.take(8)
         if (uris.isNotEmpty() && newFiles.isEmpty()) notice = "Não foi possível carregar as fotos selecionadas."
@@ -469,7 +485,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
     ) { bitmap ->
         if (bitmap != null) {
             runCatching {
-                val imageFile = File(context.cacheDir, "gemini-camera-${System.currentTimeMillis()}.jpg")
+                val imageDirectory = File(context.filesDir, "chat-images").apply { mkdirs() }
+                val imageFile = File(imageDirectory, "gemini-camera-${System.currentTimeMillis()}.jpg")
                 imageFile.outputStream().use { output ->
                     if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)) {
                         throw IllegalStateException("Não foi possível salvar a foto capturada.")
@@ -548,7 +565,14 @@ private fun HomeScreen(app: GeminiMobileApp) {
         val userMessage = ChatMessage(
             role = "user",
             text = prompt,
-            attachmentNames = pendingFiles.map { it.displayName }
+            attachmentNames = pendingFiles.map { it.displayName },
+            localAttachments = pendingFiles.map { file ->
+                ChatLocalAttachment(
+                    uri = file.uri.toString(),
+                    displayName = file.displayName,
+                    mimeType = file.mimeType
+                )
+            }
         )
         val withUser = conversationBeforeSend.copy(
             title = if (conversationBeforeSend.messages.isEmpty()) {
@@ -1413,7 +1437,22 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             Column(modifier = Modifier.padding(if (isUser) 12.dp else 4.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text(if (isUser) "Você" else "Gemini", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                 if (message.text.isNotBlank()) Text(message.text)
-                                message.attachmentNames.forEach { Text("📎 $it", style = MaterialTheme.typography.bodySmall) }
+                                if (message.localAttachments.isNotEmpty()) {
+                                    message.localAttachments.forEach { attachment ->
+                                        if (attachment.mimeType.startsWith("image/")) {
+                                            NativeAttachmentImage(
+                                                uri = attachment.uri,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                maxHeight = 280.dp
+                                            )
+                                            Text(attachment.displayName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        } else {
+                                            Text("📎 ${attachment.displayName}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                } else {
+                                    message.attachmentNames.forEach { Text("📎 $it", style = MaterialTheme.typography.bodySmall) }
+                                }
                                 if (message.text.isBlank() && message.attachmentNames.isEmpty()) Text("Mensagem vazia")
                                 if (!isUser && message.text.isNotBlank()) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1465,19 +1504,28 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         }
                     }
                     if (pendingFiles.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             pendingFiles.forEach { file ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        "📎 ${file.displayName}",
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1
-                                    )
-                                    TextButton(
-                                        onClick = { pendingFiles = pendingFiles.filterNot { it.uri == file.uri } },
-                                        enabled = !sending
-                                    ) { Text("×") }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (file.mimeType.startsWith("image/")) {
+                                        NativeAttachmentImage(
+                                            uri = file.uri.toString(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            maxHeight = 150.dp
+                                        )
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            if (file.mimeType.startsWith("image/")) "🖼️ ${file.displayName}" else "📎 ${file.displayName}",
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1
+                                        )
+                                        TextButton(
+                                            onClick = { pendingFiles = pendingFiles.filterNot { it.uri == file.uri } },
+                                            enabled = !sending
+                                        ) { Text("×") }
+                                    }
                                 }
                             }
                         }
