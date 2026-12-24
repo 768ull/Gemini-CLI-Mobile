@@ -288,8 +288,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
         try {
             SecureApiKeyStore.save(context, key)
             apiKeySaved = true
-            app.appendTerminalLog("\\n[API KEY] Chave da Gemini API configurada; valor ocultado.\\n")
-            app.syncGeminiKeyToDebian()
+            app.appendTerminalLog("\\n[API KEY] Chave configurada exclusivamente para o chat nativo; valor ocultado e não enviado ao terminal.\\n")
             apiKeyInput = ""
             keySettingsStatus = "Chave salva com proteção do Android. Modelos sendo atualizados..."
             refreshModels(key)
@@ -522,7 +521,6 @@ private fun HomeScreen(app: GeminiMobileApp) {
     LaunchedEffect(Unit) {
         if (SecureApiKeyStore.hasKey(context)) {
             apiKeySaved = true
-            app.syncGeminiKeyToDebian()
             SecureApiKeyStore.get(context)?.let { refreshModels(it) }
         }
     }
@@ -897,8 +895,8 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         ) {
                             Text("Gemini API", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (apiKeySaved) "Chave configurada e protegida neste dispositivo. O valor salvo nunca é exibido."
-                                else "A chave é opcional para instalar o ambiente, mas necessária para conversar usando a API.",
+                                if (apiKeySaved) "Chave protegida neste dispositivo e usada somente pelo chat nativo. Ela não é copiada para o terminal."
+                                else "Necessária para conversar no chat nativo. O Gemini CLI usa uma autenticação independente no terminal.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -927,18 +925,37 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                 TextButton(
                                     onClick = {
                                         SecureApiKeyStore.clear(context)
-                                        app.removeGeminiKeyFromDebian()
                                         apiKeySaved = false
                                         apiKeyInput = ""
                                         availableModels = emptyList()
                                         modelStatus = "Adicione uma chave para carregar os modelos"
                                         keySettingsStatus = "Chave removida."
-                                        app.appendTerminalLog("\\n[API KEY] Chave removida do armazenamento local e do terminal.\\n")
+                                        app.appendTerminalLog("\\n[API KEY] Chave removida do armazenamento do chat nativo. A autenticação do terminal permanece independente.\\n")
                                     }
                                 ) { Text("Remover chave salva") }
                             }
                             if (keySettingsStatus.isNotBlank()) {
                                 Text(keySettingsStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("Login do Gemini CLI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Entre separadamente com sua conta Google. A chave da API salva acima não será usada pelo terminal.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = { openTerminal("gemini") },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("🔐  Entrar com conta Google no Gemini CLI")
                             }
                         }
                     }
@@ -1372,7 +1389,6 @@ internal suspend fun prepareEnvironment(context: Context, app: GeminiMobileApp) 
             if (installCode != 0) throw IllegalStateException("A preparação terminou com código $installCode.")
             app.completeSetup()
         }
-        app.syncGeminiKeyToDebian()
     } catch (error: Exception) {
         app.failSetup(error.message ?: error.javaClass.simpleName)
     }
