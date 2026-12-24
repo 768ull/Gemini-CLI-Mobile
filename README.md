@@ -40,7 +40,7 @@ A tela inicial apresenta uma porcentagem geral calculada pelas etapas concluída
 A instalação é automática, mas as contas continuam exigindo aprovação do titular:
 
 - **Chat nativo do aplicativo:** usa a chave Gemini API cadastrada em Configurações. A chave é protegida pelo Android e permanece exclusiva do chat nativo; nunca é copiada para o Debian nem enviada ao terminal.
-- **Gemini CLI:** autenticação própria e independente. Toque em **Entrar com conta Google no Gemini CLI** (ou abra **Gemini CLI**) e selecione **Sign in with Google** na primeira execução. O CLI salva sua própria sessão Google no ambiente Linux privado do aplicativo. A chave usada pelo chat nativo não interfere nesse login.
+- **Gemini CLI:** autenticação própria e independente. Toque em **Entrar com conta Google no Gemini CLI** (ou abra **Gemini CLI**) e selecione **Sign in with Google** na primeira execução. O aplicativo encaminha o endereço OAuth ao navegador do Android e o retorno localiza o terminal para concluir o login. O CLI salva sua própria sessão Google no ambiente Linux privado do aplicativo. A chave usada pelo chat nativo não interfere nesse login.
 - **Gemini API CLI:** também mantém seu fluxo de autenticação próprio; não reutiliza a chave do chat nativo.
 - **GitHub CLI:** toque em **Conectar conta GitHub**. O gh auth login inicia o fluxo oficial web/device. O terminal mostra o código e oferece o botão **Ativar no GitHub** para abrir github.com/login/device; conclua a aprovação nessa página. Em seguida, o aplicativo executa gh auth setup-git para conectar o Git ao login HTTPS.
 - **GitHub Mobile e Gemini:** os botões abrem os aplicativos oficiais se já estiverem instalados; caso contrário, abrem as páginas oficiais da Play Store.
