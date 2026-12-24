@@ -40,7 +40,8 @@ A tela inicial apresenta uma porcentagem geral calculada pelas etapas concluída
 A instalação é automática, mas as contas continuam exigindo aprovação do titular:
 
 - **Chat nativo do aplicativo:** usa a chave Gemini API cadastrada em Configurações. A chave é protegida pelo Android e permanece exclusiva do chat nativo; nunca é copiada para o Debian nem enviada ao terminal.
-- **Gemini CLI:** autenticação própria e independente. Toque em **Entrar com conta Google no Gemini CLI** (ou abra **Gemini CLI**) e selecione **Sign in with Google** na primeira execução. O aplicativo encaminha o endereço OAuth ao navegador do Android e o retorno localiza o terminal para concluir o login. O CLI salva sua própria sessão Google no ambiente Linux privado do aplicativo. A chave usada pelo chat nativo não interfere nesse login.
+- **Gemini CLI — chave própria:** em Configurações, cadastre uma chave na seção **Chave da API do Gemini CLI**. Ela é armazenada separadamente, criptografada pelo Android e disponibilizada somente ao comando do Gemini CLI que usa chave. Não é a chave do chat nativo.
+- **Gemini CLI — login Google:** toque em **Entrar com conta Google no Gemini CLI** para usar o fluxo oficial **Sign in with Google**. O aplicativo encaminha o endereço OAuth ao navegador do Android e permite que o retorno local continue a autenticação. O login Google e a chave própria do CLI são métodos alternativos; escolha um deles. Nenhum deles utiliza a chave do chat nativo.
 - **Gemini API CLI:** também mantém seu fluxo de autenticação próprio; não reutiliza a chave do chat nativo.
 - **GitHub CLI:** toque em **Conectar conta GitHub**. O gh auth login inicia o fluxo oficial web/device. O terminal mostra o código e oferece o botão **Ativar no GitHub** para abrir github.com/login/device; conclua a aprovação nessa página. Em seguida, o aplicativo executa gh auth setup-git para conectar o Git ao login HTTPS.
 - **GitHub Mobile e Gemini:** os botões abrem os aplicativos oficiais se já estiverem instalados; caso contrário, abrem as páginas oficiais da Play Store.
@@ -67,7 +68,7 @@ Gemini CLI é o agente interativo de programação em TypeScript/Node.js. Gemini
 
 O aplicativo executa as ferramentas upstream dentro do Debian em vez de reimplementar os motores em Kotlin. Os submódulos com os fontes são mantidos para consulta e futuras integrações; os pacotes oficiais são instalados no ambiente Linux.
 
-As modalidades e telas de autenticação dos CLIs podem mudar. Consulte as instruções atuais do upstream para verificar quais contas e licenças são aceitas. As credenciais de cada CLI são independentes da chave salva para o chat nativo do aplicativo.
+As modalidades e telas de autenticação dos CLIs podem mudar. Consulte as instruções atuais do upstream para verificar quais contas e licenças são aceitas. A chave do chat nativo, a chave exclusiva do Gemini CLI e o login Google são fluxos separados.
 
 ## Código-fonte preservado neste repositório
 
