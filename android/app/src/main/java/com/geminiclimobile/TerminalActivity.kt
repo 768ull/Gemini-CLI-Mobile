@@ -172,12 +172,13 @@ class TerminalActivity : ComponentActivity() {
                                 },
                                 color = Color.White
                             )
-                            if (command == "github-login") {
-                                TextButton(onClick = {
-                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/login/device")))
-                                }) {
-                                    Text("Ativar no GitHub")
+                            TextButton(onClick = {
+                                if (command != "github-login") {
+                                    session.write("gh auth login --hostname github.com --git-protocol https --web\n".toByteArray(Charsets.UTF_8))
                                 }
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/login/device")))
+                            }) {
+                                Text("Ativar no GitHub")
                             }
                             TextButton(onClick = { finish() }) {
                                 Text("Fechar")
