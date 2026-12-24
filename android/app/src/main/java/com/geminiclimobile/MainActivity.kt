@@ -84,22 +84,50 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         UiPreferences.applyTo(this)
+        val accent = Color(UiPreferences.getAccentColor(this))
+        val appColorScheme = when (UiPreferences.getTheme(this)) {
+            "light" -> androidx.compose.material3.lightColorScheme(
+                primary = accent,
+                onPrimary = Color.White,
+                primaryContainer = Color(0xFFEDE9FE),
+                onPrimaryContainer = Color(0xFF2E1065),
+                secondary = accent,
+                background = Color(0xFFF8FAFC),
+                surface = Color(0xFFFFFFFF),
+                surfaceVariant = Color(0xFFF1F5F9),
+                onSurface = Color(0xFF0F172A),
+                onSurfaceVariant = Color(0xFF475569),
+                outline = Color(0xFFCBD5E1)
+            )
+            "oled" -> androidx.compose.material3.darkColorScheme(
+                primary = accent,
+                onPrimary = Color.White,
+                primaryContainer = Color(0xFF30254A),
+                onPrimaryContainer = Color(0xFFF0E5FF),
+                secondary = accent,
+                background = Color(0xFF000000),
+                surface = Color(0xFF060608),
+                surfaceVariant = Color(0xFF101116),
+                onSurface = Color(0xFFF8FAFC),
+                onSurfaceVariant = Color(0xFFB4B8C2),
+                outline = Color(0xFF24242C)
+            )
+            else -> androidx.compose.material3.darkColorScheme(
+                primary = accent,
+                onPrimary = Color.White,
+                primaryContainer = Color(0xFF30254A),
+                onPrimaryContainer = Color(0xFFF0E5FF),
+                secondary = accent,
+                background = Color(0xFF0D0F14),
+                surface = Color(0xFF14171F),
+                surfaceVariant = Color(0xFF1B1F2A),
+                onSurface = Color(0xFFF1F5F9),
+                onSurfaceVariant = Color(0xFF9CA3AF),
+                outline = Color(0xFF282E3D)
+            )
+        }
         setContent {
-            MaterialTheme(
-                colorScheme = androidx.compose.material3.darkColorScheme(
-                    primary = Color(UiPreferences.getAccentColor(this)),
-                    onPrimary = Color(0xFF2A1744),
-                    primaryContainer = Color(0xFF3B2B50),
-                    onPrimaryContainer = Color(0xFFF0E5FF),
-                    secondary = Color(UiPreferences.getAccentColor(this)),
-                    background = Color(0xFF000000),
-                    surface = Color(0xFF101010),
-                    surfaceVariant = Color(0xFF202124),
-                    onSurface = Color(0xFFF5F1FA),
-                    onSurfaceVariant = Color(0xFFC1BACB),
-                    outline = Color(0xFF3C4043)
-                )
-            ) {
+            MaterialTheme(colorScheme = appColorScheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -563,7 +591,10 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Gemini", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Gemini CLI Mobile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Mobile · Android nativo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { drawerSearchOpen = !drawerSearchOpen; drawerSearchText = "" }) {
                                 Text(if (drawerSearchOpen) "✕" else "🔎", fontSize = 20.sp)
@@ -589,6 +620,18 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         shape = RoundedCornerShape(26.dp)
                     ) { Text("📝  Nova conversa") }
 
+                    NavigationDrawerItem(
+                        label = { Text("💬  Chat nativo") },
+                        selected = !libraryPageOpen && !personalizePageOpen && !settingsPageOpen,
+                        onClick = {
+                            temporaryChat = false
+                            temporaryConversation = null
+                            libraryPageOpen = false
+                            personalizePageOpen = false
+                            settingsPageOpen = false
+                            scope.launch { drawerState.close() }
+                        }
+                    )
                     NavigationDrawerItem(
                         label = { Text("📚  Biblioteca") },
                         selected = libraryPageOpen,
@@ -820,6 +863,35 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            Text("Tema de fundo", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Escolha entre claro, escuro ou preto OLED. A alteração é aplicada em toda a interface nativa.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            listOf(
+                                "Claro" to "light",
+                                "Escuro" to "dark",
+                                "OLED" to "oled"
+                            ).forEach { (label, themeKey) ->
+                                NavigationDrawerItem(
+                                    label = {
+                                        Text(
+                                            when (themeKey) {
+                                                "light" -> "☀️  $label"
+                                                "oled" -> "⚫  $label"
+                                                else -> "🌙  $label"
+                                            }
+                                        )
+                                    },
+                                    selected = UiPreferences.getTheme(context) == themeKey,
+                                    onClick = {
+                                        UiPreferences.setTheme(context, themeKey)
+                                        (context as? ComponentActivity)?.recreate()
+                                    }
+                                )
+                            }
+                            androidx.compose.material3.HorizontalDivider()
                             Text("Cor de destaque", fontWeight = FontWeight.SemiBold)
                             Text(
                                 "Escolha a cor dos botões e dos elementos interativos.",
@@ -1054,7 +1126,16 @@ private fun HomeScreen(app: GeminiMobileApp) {
 
                 Box(modifier = Modifier.weight(1f)) {
                     TextButton(onClick = { modelMenuOpen = true }) {
-                        Text("Gemini Auto  ▾", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            when (selectedModel) {
+                                "gemini-4-hydrogen" -> "Gemini 4 Hydrogen  ▾"
+                                "gemini-helium" -> "Gemini Helium  ▾"
+                                else -> "$selectedModel  ▾"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
                     }
                     DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
                         (availableModels.ifEmpty { listOf(selectedModel) }).distinct().forEach { model ->
