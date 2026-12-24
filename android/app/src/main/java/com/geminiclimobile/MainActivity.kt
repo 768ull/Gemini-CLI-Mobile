@@ -49,7 +49,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -173,7 +172,10 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var drawerSearchOpen by remember { mutableStateOf(false) }
     var drawerSearchText by remember { mutableStateOf("") }
     var librarySearch by remember { mutableStateOf("") }
+    var libraryFilter by remember { mutableStateOf("all") }
     var showHiddenChats by remember { mutableStateOf(false) }
+    var clearHistoryConfirm by remember { mutableStateOf(false) }
+    var voiceListening by remember { mutableStateOf(false) }
     var renameTargetId by remember { mutableStateOf<String?>(null) }
     var renameChatTitle by remember { mutableStateOf("") }
     var deleteTargetId by remember { mutableStateOf<String?>(null) }
@@ -363,12 +365,13 @@ private fun HomeScreen(app: GeminiMobileApp) {
         speechRecognizer?.destroy()
         speechRecognizer = recognizer
         recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { notice = "Pode falar..." }
-            override fun onBeginningOfSpeech() { notice = "Ouvindo..." }
+            override fun onReadyForSpeech(params: Bundle?) { voiceListening = true; notice = "Pode falar..." }
+            override fun onBeginningOfSpeech() { voiceListening = true; notice = "Ouvindo..." }
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() { notice = "Convertendo voz em texto..." }
+            override fun onEndOfSpeech() { voiceListening = false; notice = "Convertendo voz em texto..." }
             override fun onError(error: Int) {
+                voiceListening = false
                 notice = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH -> "Não consegui reconhecer a fala."
                     SpeechRecognizer.ERROR_AUDIO -> "Falha ao capturar o áudio."
@@ -377,6 +380,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 }
             }
             override fun onResults(results: Bundle?) {
+                voiceListening = false
                 val recognized = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull().orEmpty()
                 if (recognized.isNotBlank()) {
@@ -583,7 +587,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(modifier = Modifier.width(288.dp)) {
                 Column(
                     modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -639,7 +643,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold
                     )
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("💬  Chat nativo") },
                         selected = !libraryPageOpen && !personalizePageOpen && !settingsPageOpen,
                         onClick = {
@@ -801,15 +805,66 @@ private fun HomeScreen(app: GeminiMobileApp) {
             modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            NativePageHeader(
+                title = when {
+                    libraryPageOpen -> "📚 Biblioteca"
+                    personalizePageOpen -> "🎨 Personalizar"
+                    settingsPageOpen -> "⚙️ Configurações"
+                    else -> "Gemini CLI Mobile"
+                },
+                buttonScale = buttonScale,
+                onBack = { libraryPageOpen = false; personalizePageOpen = false; settingsPageOpen = false },
+                onMenu = { scope.launch { drawerState.open() } },
+                onTerminal = { openTerminal() },
+                onNewChat = { createNewChat() },
+                onCycleTheme = {
+                    val current = UiPreferences.getTheme(context)
+                    val next = when (current) { "dark" -> "oled"; "oled" -> "light"; else -> "dark" }
+                    UiPreferences.setTheme(context, next)
+                    (context as? ComponentActivity)?.recreate()
+                },
+                showBack = libraryPageOpen || personalizePageOpen || settingsPageOpen,
+                subtitle = "Mobile · Android nativo",
+                modelSelector = if (!libraryPageOpen && !personalizePageOpen && !settingsPageOpen) {
+                    {
+                        Box {
+                            TextButton(
+                                onClick = { modelMenuOpen = true },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Text(
+                                    when (selectedModel) {
+                                        "gemini-4-hydrogen" -> "💧 Gemini 4 Hydrogen ▾"
+                                        "gemini-helium" -> "🫧 Gemini Helium ▾"
+                                        else -> "$selectedModel ▾"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1
+                                )
+                            }
+                            DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
+                                (availableModels.ifEmpty { listOf(selectedModel) }).distinct().forEach { model ->
+                                    DropdownMenuItem(
+                                        text = { Text(if (model == "gemini-4-hydrogen") "💧 Gemini 4 Hydrogen" else if (model == "gemini-helium") "🫧 Gemini Helium" else "🤖 $model") },
+                                        onClick = {
+                                            selectedModel = model
+                                            modelMenuOpen = false
+                                            if (!model.startsWith("gemini-2.5") && !model.startsWith("gemini-3")) thinkingMode = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else { {} }
+            )
             if (libraryPageOpen) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { libraryPageOpen = false }) { Text("‹  Voltar") }
-                        Text("📚 Biblioteca", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    }
                     OutlinedTextField(
                         value = librarySearch,
                         onValueChange = { librarySearch = it },
@@ -817,11 +872,24 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         placeholder = { Text("🔎 Buscar conversas") },
                         singleLine = true
                     )
-                    TextButton(onClick = { showHiddenChats = !showHiddenChats }) {
-                        Text(if (showHiddenChats) "👁️  Mostrar conversas normais" else "🙈  Mostrar conversas ocultas")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("all" to "Todas", "pinned" to "Fixadas", "hidden" to "Ocultas").forEach { (key, label) ->
+                            val selected = libraryFilter == key
+                            TextButton(
+                                onClick = { libraryFilter = key },
+                                shape = RoundedCornerShape(20.dp),
+                                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                    contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) { Text(if (selected) "● $label" else label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
+                        }
                     }
                     val libraryMatches = conversations
-                        .filter { it.hidden == showHiddenChats }
+                        .filter { conversation -> when (libraryFilter) {
+                            "pinned" -> conversation.pinned && !conversation.hidden
+                            "hidden" -> conversation.hidden
+                            else -> !conversation.hidden
+                        } }
                         .sortedWith(
                             compareByDescending<ChatConversation> { it.pinned }
                                 .thenByDescending { it.updatedAt }
@@ -883,68 +951,39 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 }
             } else if (personalizePageOpen) {
                 Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { personalizePageOpen = false }) { Text("‹  Voltar") }
-                        Text("🎨 Personalizar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Cor de destaque", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Escolha a cor dos botões e dos elementos interativos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            AccentChoiceGrid(selected = UiPreferences.getAccentName(context), onSelected = { key -> UiPreferences.setAccentName(context, key); (context as? ComponentActivity)?.recreate() })
+                        }
                     }
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text("Tema de fundo", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Escolha entre claro, escuro ou preto OLED. A alteração é aplicada em toda a interface nativa.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            listOf(
-                                "Claro" to "light",
-                                "Escuro" to "dark",
-                                "OLED" to "oled"
-                            ).forEach { (label, themeKey) ->
-                                NavigationDrawerItem(
-                                    label = {
-                                        Text(
-                                            when (themeKey) {
-                                                "light" -> "☀️  $label"
-                                                "oled" -> "⚫  $label"
-                                                else -> "🌙  $label"
-                                            }
-                                        )
-                                    },
-                                    selected = UiPreferences.getTheme(context) == themeKey,
-                                    onClick = {
-                                        UiPreferences.setTheme(context, themeKey)
-                                        (context as? ComponentActivity)?.recreate()
-                                    }
-                                )
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Tema de fundo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            ThemeChoiceRow(selected = UiPreferences.getTheme(context), onSelected = { key -> UiPreferences.setTheme(context, key); (context as? ComponentActivity)?.recreate() })
+                        }
+                    }
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Aparência (UiPreferences)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Tela cheia imersiva", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                    Text("Oculta as barras do sistema no Android.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(checked = immersiveFullscreen, onCheckedChange = { enabled -> immersiveFullscreen = enabled; UiPreferences.setImmersiveEnabled(context, enabled); (context as? ComponentActivity)?.let { UiPreferences.applyTo(it) } })
                             }
                             androidx.compose.material3.HorizontalDivider()
-                            Text("Cor de destaque", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Escolha a cor dos botões e dos elementos interativos.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            listOf(
-                                "Lilás" to "purple",
-                                "Azul" to "blue",
-                                "Verde" to "green",
-                                "Rosa" to "pink"
-                            ).forEach { (label, colorKey) ->
-                                NavigationDrawerItem(
-                                    label = { Text("🎨  $label") },
-                                    selected = UiPreferences.getAccentName(context) == colorKey,
-                                    onClick = {
-                                        UiPreferences.setAccentName(context, colorKey)
-                                        (context as? ComponentActivity)?.recreate()
-                                    }
-                                )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Tamanho dos botões", fontWeight = FontWeight.Medium)
+                                Text("${(buttonScale * 100).toInt()}%", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                             }
+                            Slider(value = buttonScale, onValueChange = { value -> buttonScale = value; UiPreferences.setButtonScale(context, value) }, valueRange = 0.85f..1.25f, steps = 7)
+                            Text("Ajuste entre pequeno e grande para adaptar os controles à tela.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -953,26 +992,18 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = { settingsPageOpen = false }) {
-                            Text("‹  Voltar", fontSize = 16.sp)
-                        }
-                        Text(
-                            "Configurações",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
 
                     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Aparência", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Aparência e cor da interface", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Tema de fundo", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            ThemeChoiceRow(selected = UiPreferences.getTheme(context), onSelected = { key -> UiPreferences.setTheme(context, key); (context as? ComponentActivity)?.recreate() })
+                            Text("Cor de destaque", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            AccentChoiceGrid(selected = UiPreferences.getAccentName(context), onSelected = { key -> UiPreferences.setAccentName(context, key); (context as? ComponentActivity)?.recreate() })
+                            androidx.compose.material3.HorizontalDivider()
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1145,93 +1176,19 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             }
                         }
                     }
-                }
-            } else {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                shadowElevation = 3.dp
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(
-                        onClick = { scope.launch { drawerState.open() } },
-                        modifier = Modifier.size((42f * buttonScale).dp)
-                    ) { Text("☰", fontSize = (21f * buttonScale).sp) }
-
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(MaterialTheme.colorScheme.primary, Color(0xFF3B82F6))
-                                ),
-                                RoundedCornerShape(11.dp)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("✦", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    Column(modifier = Modifier.weight(1f).padding(start = 9.dp)) {
-                        Text(
-                            "Gemini CLI Mobile",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                        Box {
-                            TextButton(
-                                onClick = { modelMenuOpen = true },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                                modifier = Modifier.height(25.dp)
-                            ) {
-                                Text(
-                                    when (selectedModel) {
-                                        "gemini-4-hydrogen" -> "Gemini 4 Hydrogen  ▾"
-                                        "gemini-helium" -> "Gemini Helium  ▾"
-                                        else -> "$selectedModel  ▾"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1
-                                )
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Limpar histórico local", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                                Text("Apaga todas as conversas salvas neste dispositivo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
-                                (availableModels.ifEmpty { listOf(selectedModel) }).distinct().forEach { model ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                when (model) {
-                                                    "gemini-4-hydrogen" -> "💧  Gemini 4 Hydrogen"
-                                                    "gemini-helium" -> "🫧  Gemini Helium"
-                                                    else -> "🤖  $model"
-                                                }
-                                            )
-                                        },
-                                        onClick = {
-                                            selectedModel = model
-                                            modelMenuOpen = false
-                                            if (!model.startsWith("gemini-2.5") && !model.startsWith("gemini-3")) {
-                                                thinkingMode = false
-                                            }
-                                        }
-                                    )
-                                }
-                            }
+                            TextButton(onClick = { clearHistoryConfirm = true }) { Text("Limpar", color = MaterialTheme.colorScheme.error) }
                         }
                     }
-
-                    TextButton(
-                        onClick = { createNewChat() },
-                        modifier = Modifier.size((42f * buttonScale).dp)
-                    ) { Text("＋", fontSize = (25f * buttonScale).sp) }
                 }
-            }
+            } else {
+            // Cabeçalho compartilhado NativePageHeader acima.
+
 
             if (temporaryChat) {
                 Text(
