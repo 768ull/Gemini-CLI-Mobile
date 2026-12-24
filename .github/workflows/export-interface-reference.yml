@@ -1,0 +1,22 @@
+name: Export interface reference PDF
+
+on:
+  push:
+    branches: [inspect-interface-pdf-v2]
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Upload the reference PDF
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-reference-pdf
+          path: "Image to PDF 20261224 13.29.35.pdf"
+          if-no-files-found: error
+          retention-days: 1
