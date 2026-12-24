@@ -970,10 +970,10 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Chave da API do Gemini CLI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Segunda chave de API — Gemini CLI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (cliApiKeySaved) "Existe uma chave exclusiva do terminal, criptografada pelo Android. Ela é diferente da chave do chat nativo."
-                                else "Cadastre aqui uma segunda chave, usada somente pelo Gemini CLI no terminal. A chave do chat nativo não será compartilhada.",
+                                if (cliApiKeySaved) "Chave exclusiva do Gemini CLI salva e protegida pelo Android. A chave do chat nativo permanece separada."
+                                else "Cadastre uma segunda chave de API somente para o Gemini CLI. Ela não é a chave do chat nativo, não altera aquela chave e não é compartilhada com o chat.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -990,7 +990,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                 onClick = {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
                                 }
-                            ) { Text("🌐  Criar chave no Google AI Studio") }
+                            ) { Text("🌐  Gerar uma chave separada no Google AI Studio") }
                             Button(
                                 onClick = { saveCliApiKey() },
                                 modifier = Modifier.fillMaxWidth(),
@@ -1027,9 +1027,9 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Login do Gemini CLI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Login Google opcional do Gemini CLI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Também pode entrar com sua conta Google. O login Google e a chave exclusiva do terminal são métodos alternativos; escolha um deles. A chave do chat nativo não é usada em nenhum dos dois.",
+                                "Como alternativa à chave exclusiva cadastrada acima, você também pode usar o login da sua conta Google. Esse login não usa nem modifica a chave do chat nativo.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
