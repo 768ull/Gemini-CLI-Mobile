@@ -179,6 +179,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var showHiddenChats by remember { mutableStateOf(false) }
     var clearHistoryConfirm by remember { mutableStateOf(false) }
     var voiceListening by remember { mutableStateOf(false) }
+    var voiceDialogOpen by remember { mutableStateOf(false) }
     var renameTargetId by remember { mutableStateOf<String?>(null) }
     var renameChatTitle by remember { mutableStateOf("") }
     var deleteTargetId by remember { mutableStateOf<String?>(null) }
@@ -375,9 +376,11 @@ private fun HomeScreen(app: GeminiMobileApp) {
 
     fun startSpeechRecognition() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            voiceDialogOpen = false
             notice = "O reconhecimento de voz não está disponível neste dispositivo."
             return
         }
+        voiceDialogOpen = true
         val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
         speechRecognizer?.destroy()
         speechRecognizer = recognizer
@@ -389,6 +392,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
             override fun onEndOfSpeech() { voiceListening = false; notice = "Convertendo voz em texto..." }
             override fun onError(error: Int) {
                 voiceListening = false
+                voiceDialogOpen = false
                 notice = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH -> "Não consegui reconhecer a fala."
                     SpeechRecognizer.ERROR_AUDIO -> "Falha ao capturar o áudio."
@@ -398,6 +402,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
             }
             override fun onResults(results: Bundle?) {
                 voiceListening = false
+                voiceDialogOpen = false
                 val recognized = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull().orEmpty()
                 if (recognized.isNotBlank()) {
@@ -1623,6 +1628,38 @@ private fun HomeScreen(app: GeminiMobileApp) {
             }
             }
 
+        }
+    }
+
+    if (voiceDialogOpen) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { speechRecognizer?.cancel(); voiceListening = false; voiceDialogOpen = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090B12), shape = RoundedCornerShape(0.dp)) {
+                Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(modifier = Modifier.size(8.dp).background(if (voiceListening) Color(0xFF10B981) else Color(0xFF64748B), CircleShape))
+                            Text("Voz · Gemini CLI Mobile", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                        }
+                        TextButton(onClick = { speechRecognizer?.cancel(); voiceListening = false; voiceDialogOpen = false }) { Text("✕", color = Color.White, fontSize = 20.sp) }
+                    }
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Box(modifier = Modifier.size(176.dp).background(Brush.radialGradient(listOf(Color(0xFF6D4AFF).copy(alpha = 0.38f), Color(0xFF2563EB).copy(alpha = 0.12f), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(136.dp).background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF2563EB))), CircleShape), contentAlignment = Alignment.Center) { NativeBrandLogo(size = 72.dp) }
+                        }
+                        Spacer(modifier = Modifier.height(28.dp))
+                        Text(if (voiceListening) "Ouvindo..." else "Preparando o microfone...", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("Fale sua mensagem. O texto reconhecido será colocado no compositor.", color = Color(0xFFB9C0D0), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { speechRecognizer?.cancel(); voiceListening = false; voiceDialogOpen = false }) { Text("Cancelar", color = Color.White) }
+                        Spacer(modifier = Modifier.size(12.dp))
+                        Button(onClick = { speechRecognizer?.stopListening(); voiceDialogOpen = false; voiceListening = false }) { Text("Encerrar captura") }
+                    }
+                }
+            }
         }
     }
 
