@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -100,13 +104,15 @@ internal fun NativePageHeader(
         ) {
             androidx.compose.material3.TextButton(
                 onClick = onMenu,
-                modifier = Modifier.size((40f * buttonScale).dp)
-            ) { Text("☰", fontSize = (20f * buttonScale).sp) }
+                modifier = Modifier.size(48.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+            ) { Text("☰", fontSize = (20f * buttonScale).sp, maxLines = 1) }
             if (showBack) {
                 androidx.compose.material3.TextButton(
                     onClick = onBack,
-                    modifier = Modifier.size((34f * buttonScale).dp)
-                ) { Text("‹", fontSize = (25f * buttonScale).sp) }
+                    modifier = Modifier.size(48.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                ) { Text("‹", fontSize = (25f * buttonScale).sp, maxLines = 1) }
             }
             if (!showBack) NativeBrandLogo(size = 30.dp)
             Column(modifier = Modifier.weight(1f)) {
@@ -114,30 +120,35 @@ internal fun NativePageHeader(
                     title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (subtitle.isNotBlank()) {
                     Text(
                         subtitle,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 modelSelector()
             }
             androidx.compose.material3.TextButton(
                 onClick = onTerminal,
-                modifier = Modifier.height((38f * buttonScale).dp)
-            ) { Text("CLI", fontSize = (12f * buttonScale).sp) }
+                modifier = Modifier.size(48.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+            ) { Text("CLI", fontSize = (12f * buttonScale).sp, maxLines = 1) }
             androidx.compose.material3.TextButton(
                 onClick = onNewChat,
-                modifier = Modifier.size((38f * buttonScale).dp)
-            ) { Text("＋", fontSize = (24f * buttonScale).sp) }
+                modifier = Modifier.size(48.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+            ) { Text("＋", fontSize = (24f * buttonScale).sp, maxLines = 1) }
             androidx.compose.material3.TextButton(
                 onClick = onCycleTheme,
-                modifier = Modifier.size((38f * buttonScale).dp)
-            ) { Text("◐", fontSize = (20f * buttonScale).sp) }
+                modifier = Modifier.size(48.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+            ) { Text("◐", fontSize = (20f * buttonScale).sp, maxLines = 1) }
         }
     }
 }
@@ -240,6 +251,45 @@ internal fun ThemeChoiceRow(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun NativeFeatureCard(
+    modifier: Modifier = Modifier,
+    icon: String,
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 132.dp),
+        shape = RoundedCornerShape(19.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(icon, fontSize = 25.sp, maxLines = 1)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
