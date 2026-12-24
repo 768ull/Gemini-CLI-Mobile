@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -152,10 +153,14 @@ internal fun NativeDrawerItem(
     modifier: Modifier = Modifier,
     label: @Composable () -> Unit,
     selected: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick
+        ),
         shape = RoundedCornerShape(13.dp),
         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent
     ) {
@@ -176,7 +181,6 @@ internal fun NativePageHeader(
     buttonScale: Float,
     onBack: () -> Unit,
     onMenu: () -> Unit,
-    onNewChat: () -> Unit,
     onCycleTheme: () -> Unit,
     showBack: Boolean = false
 ) {
@@ -209,9 +213,6 @@ internal fun NativePageHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            IconButton(onClick = onNewChat, modifier = Modifier.size(48.dp)) {
-                NativeIcon("new-chat", size = (22f * buttonScale).dp)
-            }
             IconButton(onClick = onCycleTheme, modifier = Modifier.size(48.dp)) {
                 NativeIcon("theme", size = (22f * buttonScale).dp)
             }

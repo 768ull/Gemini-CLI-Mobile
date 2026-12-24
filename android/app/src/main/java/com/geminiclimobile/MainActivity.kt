@@ -186,6 +186,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var voiceListening by remember { mutableStateOf(false) }
     var voiceStatus by remember { mutableStateOf("Ouvindo sua voz...") }
     var voiceBaseComposer by remember { mutableStateOf("") }
+    var activeChatActionsId by remember { mutableStateOf<String?>(null) }
     var renameTargetId by remember { mutableStateOf<String?>(null) }
     var renameChatTitle by remember { mutableStateOf("") }
     var deleteTargetId by remember { mutableStateOf<String?>(null) }
@@ -774,22 +775,25 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                     selected = !temporaryChat && conversation.id == activeConversationId,
                                     onClick = {
                                         openConversation(conversation.id)
+                                        activeChatActionsId = null
                                         scope.launch { drawerState.close() }
-                                    }
+                                    },
+                                    onLongClick = { activeChatActionsId = conversation.id }
                                 )
-                                ChatActionsMenu(
+                                if (activeChatActionsId == conversation.id) ChatActionsMenu(
                                     conversation = conversation,
-                                    onPin = { updateSavedConversation(conversation.id) { it.copy(pinned = !it.pinned) } },
+                                    onPin = { updateSavedConversation(conversation.id) { it.copy(pinned = !it.pinned) }; activeChatActionsId = null },
                                     onHide = {
                                         updateSavedConversation(conversation.id) { it.copy(hidden = true) }
+                                        activeChatActionsId = null
                                         notice = "Conversa ocultada. Encontre-a em Biblioteca > Ocultas."
                                     },
                                     onRename = {
                                         renameTargetId = conversation.id
                                         renameChatTitle = conversation.title
                                     },
-                                    onShare = { shareSavedConversation(conversation) },
-                                    onDelete = { deleteTargetId = conversation.id }
+                                    onShare = { shareSavedConversation(conversation); activeChatActionsId = null },
+                                    onDelete = { deleteTargetId = conversation.id; activeChatActionsId = null }
                                 )
                             }
                         }
@@ -872,7 +876,6 @@ private fun HomeScreen(app: GeminiMobileApp) {
                 buttonScale = buttonScale,
                 onBack = { libraryPageOpen = false; personalizePageOpen = false; settingsPageOpen = false },
                 onMenu = { scope.launch { drawerState.open() } },
-                onNewChat = { createNewChat() },
                 onCycleTheme = {
                     val current = UiPreferences.getTheme(context)
                     val next = when (current) { "dark" -> "oled"; "oled" -> "light"; else -> "dark" }
@@ -930,7 +933,13 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(libraryMatches) { conversation ->
-                                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().combinedClickable(
+                                        onClick = { openConversation(conversation.id) },
+                                        onLongClick = { activeChatActionsId = conversation.id }
+                                    ),
+                                    shape = RoundedCornerShape(18.dp)
+                                ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically
@@ -953,11 +962,12 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                                 )
                                             }
                                         }
-                                        ChatActionsMenu(
+                                        if (activeChatActionsId == conversation.id) ChatActionsMenu(
                                             conversation = conversation,
                                             onPin = { updateSavedConversation(conversation.id) { it.copy(pinned = !it.pinned) } },
-                                            onHide = { updateSavedConversation(conversation.id) { it.copy(hidden = !it.hidden) } },
+                                            onHide = { updateSavedConversation(conversation.id) { it.copy(hidden = !it.hidden) }; activeChatActionsId = null },
                                             onRename = {
+                                                activeChatActionsId = null
                                                 renameTargetId = conversation.id
                                                 renameChatTitle = conversation.title
                                             },
