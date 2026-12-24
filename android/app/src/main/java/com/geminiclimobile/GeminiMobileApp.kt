@@ -2,6 +2,7 @@ package com.geminiclimobile
 
 import android.app.Application
 import android.net.ConnectivityManager
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -125,6 +126,30 @@ class GeminiMobileApp : Application(), ProotHost {
         return rootCandidates.firstOrNull { File(it, "root").isDirectory }
     }
 
+    fun syncCliApiKeyToDebian(): Boolean {
+        val rootFs = debianRootFs() ?: return false
+        val envFile = File(rootFs, "root/.config/gemini-cli-mobile/cli-api-key.env")
+        val key = SecureCliApiKeyStore.get(this)
+        if (key.isNullOrBlank()) {
+            envFile.delete()
+            return true
+        }
+        val encoded = Base64.encodeToString(key.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        envFile.parentFile?.mkdirs()
+        envFile.writeText("export GEMINI_API_KEY=\"$(printf '%s' '$encoded' | base64 -d)\"\n")
+        envFile.setReadable(false, false)
+        envFile.setReadable(true, true)
+        envFile.setWritable(false, false)
+        envFile.setWritable(true, true)
+        appendTerminalLog("\n[CLI API KEY] Chave própria do Gemini CLI sincronizada no ambiente privado; valor ocultado.\n")
+        return true
+    }
+
+    fun removeCliApiKeyFromDebian() {
+        val rootFs = debianRootFs() ?: return
+        File(rootFs, "root/.config/gemini-cli-mobile/cli-api-key.env").delete()
+    }
+
     private fun clearLegacyTerminalApiKey() {
         val rootFs = debianRootFs() ?: return
         val legacyEnvFile = File(rootFs, "root/.config/gemini-cli-mobile/env")
@@ -216,6 +241,7 @@ class GeminiMobileApp : Application(), ProotHost {
         if (bootstrapSucceeded) {
             clearLegacyTerminalApiKey()
             installAndroidBrowserBridge()
+            syncCliApiKeyToDebian()
         }
     }
 
