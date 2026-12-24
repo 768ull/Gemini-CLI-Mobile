@@ -2,6 +2,9 @@ package com.geminiclimobile
 
 import android.Manifest
 import android.content.Intent
+import android.content.ClipboardManager
+import android.content.ClipData
+import android.widget.Toast
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -261,6 +264,20 @@ private fun HomeScreen(app: GeminiMobileApp) {
             putExtra(Intent.EXTRA_TEXT, text)
         }
         context.startActivity(Intent.createChooser(sendIntent, "Compartilhar conversa"))
+    }
+
+    fun updateMessageReaction(messageIndex: Int, reaction: String) {
+        val messages = activeConversation.messages.toMutableList()
+        if (messageIndex !in messages.indices) return
+        val message = messages[messageIndex]
+        messages[messageIndex] = message.copy(reaction = if (message.reaction == reaction) null else reaction)
+        updateConversation(activeConversation.copy(messages = messages, updatedAt = System.currentTimeMillis()))
+    }
+
+    fun copyMessageText(value: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Mensagem Gemini", value))
+        Toast.makeText(context, "Mensagem copiada.", Toast.LENGTH_SHORT).show()
     }
 
     fun createNewChat(temporary: Boolean = false) {
@@ -596,19 +613,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(MaterialTheme.colorScheme.primary, Color(0xFF3B82F6))
-                                    ),
-                                    RoundedCornerShape(13.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("✦", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                        }
+                        NativeBrandLogo(size = 42.dp)
                         Column(modifier = Modifier.weight(1f).padding(start = 11.dp)) {
                             Text("Gemini CLI Mobile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("Mobile · Android nativo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1373,25 +1378,36 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         }
                     }
                 }
-                items(activeConversation.messages) { message ->
+                items(activeConversation.messages.withIndex().toList()) { indexed ->
+                    val messageIndex = indexed.index
+                    val message = indexed.value
                     val isUser = message.role == "user"
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
+                        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+                        verticalAlignment = Alignment.Top
                     ) {
+                        if (!isUser) {
+                            NativeBrandLogo(size = 28.dp)
+                            Spacer(modifier = Modifier.size(8.dp))
+                        }
                         Card(
-                            modifier = Modifier.fillMaxWidth(0.92f),
-                            shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            )
+                            modifier = if (isUser) Modifier.fillMaxWidth(0.92f) else Modifier.weight(1f),
+                            shape = RoundedCornerShape(if (isUser) 22.dp else 8.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                         ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(modifier = Modifier.padding(if (isUser) 12.dp else 4.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text(if (isUser) "Você" else "Gemini", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                 if (message.text.isNotBlank()) Text(message.text)
                                 message.attachmentNames.forEach { Text("📎 $it", style = MaterialTheme.typography.bodySmall) }
                                 if (message.text.isBlank() && message.attachmentNames.isEmpty()) Text("Mensagem vazia")
+                                if (!isUser && message.text.isNotBlank()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = { copyMessageText(message.text) }) { Text("⧉", fontSize = 16.sp) }
+                                        TextButton(onClick = { updateMessageReaction(messageIndex, "like") }) { Text(if (message.reaction == "like") "👍✓" else "👍", color = if (message.reaction == "like") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                                        TextButton(onClick = { updateMessageReaction(messageIndex, "dislike") }) { Text(if (message.reaction == "dislike") "👎✓" else "👎", color = if (message.reaction == "dislike") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    }
+                                }
                             }
                         }
                     }
