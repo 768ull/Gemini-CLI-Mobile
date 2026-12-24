@@ -204,8 +204,8 @@ class TerminalActivity : ComponentActivity() {
                                     }
                                 }
                             ) { Text("Copiar seleção") }
-                            TextButton(onClick = { session.write(byteArrayOf(0x03)) }) { Text("Ctrl+C") }
-                            TextButton(onClick = { session.write(byteArrayOf(0x04)) }) { Text("Ctrl+D") }
+                            TextButton(onClick = { session.write(byteArrayOf(0x03)) }) { Text("Interromper (Ctrl+C)") }
+                            TextButton(onClick = { session.write(byteArrayOf(0x04)) }) { Text("Enviar EOF (Ctrl+D)") }
                             TextButton(onClick = { session.write(byteArrayOf(0x1B)) }) { Text("Esc") }
                             TextButton(onClick = { session.write(byteArrayOf(0x09)) }) { Text("Tab") }
                         }
