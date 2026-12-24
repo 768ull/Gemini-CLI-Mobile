@@ -2,7 +2,6 @@ package com.geminiclimobile
 
 import android.app.Application
 import android.net.ConnectivityManager
-import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -118,31 +117,19 @@ class GeminiMobileApp : Application(), ProotHost {
         appendTerminalLog("\n[ERRO] $message\n")
     }
 
-    fun syncGeminiKeyToDebian(): Boolean {
+    private fun clearLegacyTerminalApiKey() {
         val rootCandidates = listOf(
             File(prefixDir, "var/lib/pr/containers/debian/rootfs"),
             File(prefixDir, "var/lib/pr/installed-rootfs/debian")
         )
-        val rootFs = rootCandidates.firstOrNull { File(it, "root").isDirectory } ?: return false
-        val envFile = File(rootFs, "root/.config/gemini-cli-mobile/env")
-        val key = SecureApiKeyStore.get(this)
-        if (key.isNullOrBlank()) {
-            envFile.delete()
-            return true
+        val rootFs = rootCandidates.firstOrNull { File(it, "root").isDirectory } ?: return
+        val legacyEnvFile = File(rootFs, "root/.config/gemini-cli-mobile/env")
+        if (legacyEnvFile.exists() && legacyEnvFile.delete()) {
+            appendTerminalLog(
+                "\n[AUTH] Removida a cópia antiga da chave do chat nativo do ambiente do terminal. " +
+                    "O login do Gemini CLI agora é independente.\n"
+            )
         }
-        val encoded = Base64.encodeToString(key.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-        envFile.parentFile?.mkdirs()
-        envFile.writeText("export GEMINI_API_KEY=\"$(printf '%s' '$encoded' | base64 -d)\"\n")
-        envFile.setReadable(false, false)
-        envFile.setReadable(true, true)
-        envFile.setWritable(false, false)
-        envFile.setWritable(true, true)
-        appendTerminalLog("\n[API KEY] GEMINI_API_KEY sincronizada com o terminal; valor ocultado.\n")
-        return true
-    }
-
-    fun removeGeminiKeyFromDebian() {
-        syncGeminiKeyToDebian()
     }
 
     override val prefixDir: File
@@ -183,6 +170,7 @@ class GeminiMobileApp : Application(), ProotHost {
             setupTasks = defaultSetupTasks.map { it.copy(status = "completed") }
             setupCurrentStep = "Todos os componentes estão prontos"
         }
+        clearLegacyTerminalApiKey()
         bootstrapSucceeded = PrBootstrap(this, this, BOOTSTRAP_VERSION).run()
     }
 
