@@ -11,6 +11,7 @@ object UiPreferences {
     private const val KEY_IMMERSIVE = "immersive_fullscreen"
     private const val KEY_BUTTON_SCALE = "button_scale"
     private const val KEY_ACCENT_NAME = "accent_name"
+    private const val KEY_THEME = "app_theme"
 
     fun isImmersiveEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -37,9 +38,23 @@ object UiPreferences {
             .apply()
     }
 
+    fun getTheme(context: Context): String {
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_THEME, "dark") ?: "dark"
+        return saved.takeIf { it in setOf("light", "dark", "oled") } ?: "dark"
+    }
+
+    fun setTheme(context: Context, theme: String) {
+        val safeTheme = theme.takeIf { it in setOf("light", "dark", "oled") } ?: "dark"
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_THEME, safeTheme)
+            .apply()
+    }
+
     fun getAccentName(context: Context): String {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_ACCENT_NAME, "blue") ?: "blue"
+            .getString(KEY_ACCENT_NAME, "purple") ?: "purple"
     }
 
     fun setAccentName(context: Context, name: String) {
@@ -52,10 +67,10 @@ object UiPreferences {
 
     fun getAccentColor(context: Context): Int {
         return when (getAccentName(context)) {
-            "purple" -> 0xFFD0B4FF.toInt()
-            "green" -> 0xFF91C9A7.toInt()
-            "pink" -> 0xFFF0A6D8.toInt()
-            else -> 0xFF4285F4.toInt()
+            "purple" -> 0xFF8B5CF6.toInt()
+            "green" -> 0xFF10B981.toInt()
+            "pink" -> 0xFFEC4899.toInt()
+            else -> 0xFF3B82F6.toInt()
         }
     }
 
