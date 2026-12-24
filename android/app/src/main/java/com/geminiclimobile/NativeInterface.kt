@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +56,9 @@ internal fun NativePageHeader(
     onMenu: () -> Unit,
     onTerminal: () -> Unit,
     onNewChat: () -> Unit,
-    onCycleTheme: () -> Unit
+    onCycleTheme: () -> Unit,
+    showBack: Boolean = true,
+    subtitle: String = "Gemini CLI Mobile"
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -75,10 +76,12 @@ internal fun NativePageHeader(
                 onClick = onMenu,
                 modifier = Modifier.size((40f * buttonScale).dp)
             ) { Text("☰", fontSize = (20f * buttonScale).sp) }
-            androidx.compose.material3.TextButton(
-                onClick = onBack,
-                modifier = Modifier.size((34f * buttonScale).dp)
-            ) { Text("‹", fontSize = (25f * buttonScale).sp) }
+            if (showBack) {
+                androidx.compose.material3.TextButton(
+                    onClick = onBack,
+                    modifier = Modifier.size((34f * buttonScale).dp)
+                ) { Text("‹", fontSize = (25f * buttonScale).sp) }
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     title,
@@ -87,7 +90,7 @@ internal fun NativePageHeader(
                     maxLines = 1
                 )
                 Text(
-                    "Gemini CLI Mobile",
+                    subtitle,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
