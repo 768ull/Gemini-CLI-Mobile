@@ -655,7 +655,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             scope.launch { drawerState.close() }
                         }
                     )
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("📚  Biblioteca") },
                         selected = libraryPageOpen,
                         onClick = {
@@ -667,7 +667,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             scope.launch { drawerState.close() }
                         }
                     )
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("🎨  Personalizar") },
                         selected = personalizePageOpen,
                         onClick = {
@@ -701,7 +701,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                NavigationDrawerItem(
+                                NativeDrawerItem(
                                     modifier = Modifier.weight(1f),
                                     label = {
                                         Text(
@@ -741,7 +741,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 12.dp, top = 2.dp)
                     )
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("🖥️  Execução do Terminal em Tempo Real") },
                         selected = false,
                         onClick = {
@@ -749,24 +749,24 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             context.startActivity(Intent(context, InstallationLogActivity::class.java))
                         }
                     )
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("🐧  Terminal Linux") },
                         selected = false,
                         onClick = { scope.launch { drawerState.close() }; openTerminal() }
                     )
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("💎  Gemini CLI") },
                         selected = false,
                         onClick = { scope.launch { drawerState.close() }; openTerminal("gemini") }
                     )
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("🔌  Gemini API CLI") },
                         selected = false,
                         onClick = { scope.launch { drawerState.close() }; openTerminal("gemini-api") }
                     )
 
                     androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("⚙️  Configurações") },
                         selected = settingsPageOpen,
                         onClick = {
@@ -776,7 +776,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             scope.launch { drawerState.close() }
                         }
                     )
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("✨  Fazer upgrade") },
                         selected = false,
                         onClick = {
@@ -786,7 +786,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             )
                         }
                     )
-                    NavigationDrawerItem(
+                    NativeDrawerItem(
                         label = { Text("⬆️  Atualizar APK") },
                         selected = false,
                         onClick = {
