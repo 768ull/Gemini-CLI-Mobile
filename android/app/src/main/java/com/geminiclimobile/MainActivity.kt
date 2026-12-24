@@ -158,6 +158,10 @@ private fun HomeScreen(app: GeminiMobileApp) {
     var apiKeyInput by remember { mutableStateOf("") }
     var apiKeySaved by remember { mutableStateOf(SecureApiKeyStore.hasKey(context)) }
     var keySaving by remember { mutableStateOf(false) }
+    var cliApiKeyInput by remember { mutableStateOf("") }
+    var cliApiKeySaved by remember { mutableStateOf(SecureCliApiKeyStore.hasKey(context)) }
+    var cliApiKeySaving by remember { mutableStateOf(false) }
+    var cliApiKeyStatus by remember { mutableStateOf("") }
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
     val activeConversation = if (temporaryChat) {
@@ -296,6 +300,27 @@ private fun HomeScreen(app: GeminiMobileApp) {
             keySettingsStatus = error.message ?: "Não foi possível salvar a chave."
         } finally {
             keySaving = false
+        }
+    }
+
+    fun saveCliApiKey() {
+        val key = cliApiKeyInput.trim()
+        if (key.isBlank()) {
+            cliApiKeyStatus = "Digite a chave exclusiva do Gemini CLI."
+            return
+        }
+        cliApiKeySaving = true
+        try {
+            SecureCliApiKeyStore.save(context, key)
+            cliApiKeySaved = true
+            app.syncCliApiKeyToDebian()
+            cliApiKeyInput = ""
+            cliApiKeyStatus = "Chave do Gemini CLI salva separadamente e protegida pelo Android."
+            app.appendTerminalLog("\\n[CLI API KEY] Chave própria do terminal salva; valor ocultado.\\n")
+        } catch (error: Exception) {
+            cliApiKeyStatus = error.message ?: "Não foi possível salvar a chave do Gemini CLI."
+        } finally {
+            cliApiKeySaving = false
         }
     }
 
@@ -945,9 +970,66 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            Text("Chave da API do Gemini CLI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (cliApiKeySaved) "Existe uma chave exclusiva do terminal, criptografada pelo Android. Ela é diferente da chave do chat nativo."
+                                else "Cadastre aqui uma segunda chave, usada somente pelo Gemini CLI no terminal. A chave do chat nativo não será compartilhada.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = cliApiKeyInput,
+                                onValueChange = { cliApiKeyInput = it; cliApiKeyStatus = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text(if (cliApiKeySaved) "Substituir chave do terminal" else "Chave da API do terminal") },
+                                placeholder = { Text("Cole a chave exclusiva do Gemini CLI") },
+                                visualTransformation = PasswordVisualTransformation(),
+                                singleLine = true
+                            )
+                            TextButton(
+                                onClick = {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
+                                }
+                            ) { Text("🌐  Criar chave no Google AI Studio") }
+                            Button(
+                                onClick = { saveCliApiKey() },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = cliApiKeyInput.isNotBlank() && !cliApiKeySaving
+                            ) {
+                                Text(if (cliApiKeySaving) "Salvando..." else if (cliApiKeySaved) "Atualizar chave do terminal" else "Salvar chave do terminal")
+                            }
+                            if (cliApiKeySaved) {
+                                Button(
+                                    onClick = { openTerminal("gemini-key") },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("🔑  Abrir Gemini CLI usando a chave salva")
+                                }
+                                TextButton(
+                                    onClick = {
+                                        SecureCliApiKeyStore.clear(context)
+                                        app.removeCliApiKeyFromDebian()
+                                        cliApiKeySaved = false
+                                        cliApiKeyInput = ""
+                                        cliApiKeyStatus = "Chave exclusiva do terminal removida."
+                                        app.appendTerminalLog("\\n[CLI API KEY] Chave própria do Gemini CLI removida.\\n")
+                                    }
+                                ) { Text("Remover chave do terminal") }
+                            }
+                            if (cliApiKeyStatus.isNotBlank()) {
+                                Text(cliApiKeyStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Text("Login do Gemini CLI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Entre separadamente com sua conta Google. A chave da API salva acima não será usada pelo terminal.",
+                                "Também pode entrar com sua conta Google. O login Google e a chave exclusiva do terminal são métodos alternativos; escolha um deles. A chave do chat nativo não é usada em nenhum dos dois.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
