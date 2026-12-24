@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +45,7 @@ internal fun NativeBrandLogo(size: androidx.compose.ui.unit.Dp = 28.dp) {
         }.getOrNull()
     }
     if (bitmap != null) {
-        Image(bitmap = bitmap, contentDescription = "Logotipo Gemini CLI Mobile", modifier = Modifier.size(size), contentScale = ContentScale.Crop)
+        Image(bitmap = bitmap, contentDescription = "Logotipo Gemini CLI Mobile", modifier = Modifier.size(size).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
     } else {
         Box(modifier = Modifier.size(size).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Color(0xFF3B82F6))), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
             Text("✦", color = Color.White, fontWeight = FontWeight.Bold)
