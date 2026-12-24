@@ -140,10 +140,25 @@ class GeminiMobileApp : Application(), ProotHost {
         val rootFs = debianRootFs() ?: return
         val xdgOpen = File(rootFs, "usr/local/bin/xdg-open")
         xdgOpen.parentFile?.mkdirs()
-        val dollar = '
+        val dollar = 36.toChar()
+        val shellScript = buildString {
+            appendLine("#!/bin/sh")
+            appendLine("URL=\"" + dollar + "{1:-}\"")
+            appendLine("case \"" + dollar + "URL\" in")
+            appendLine("  https://accounts.google.com/o/oauth2/*) ;;")
+            appendLine("  *) exit 1 ;;")
+            appendLine("esac")
+            appendLine("TARGET=/root/.config/gemini-cli-mobile")
+            appendLine("mkdir -p \"" + dollar + "TARGET\"")
+            appendLine("TEMP=\"" + dollar + "TARGET/pending-browser-url.tmp\"")
+            appendLine("printf \'%s\\\\n\' \"" + dollar + "URL\" > \"" + dollar + "TEMP\"")
+            appendLine("chmod 600 \"" + dollar + "TEMP\"")
+            appendLine("mv -f \"" + dollar + "TEMP\" \"" + dollar + "TARGET/pending-browser-url\"")
+            appendLine("exit 0")
+        }
+        xdgOpen.writeText(shellScript)
         xdgOpen.setExecutable(true, false)
     }
-
     fun clearPendingBrowserUrl() {
         val rootFs = debianRootFs() ?: return
         File(rootFs, "root/.config/gemini-cli-mobile/pending-browser-url").delete()
