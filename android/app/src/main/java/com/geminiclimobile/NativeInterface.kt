@@ -1,6 +1,9 @@
 package com.geminiclimobile
 
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,10 +25,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+@Composable
+internal fun NativeBrandLogo(size: androidx.compose.ui.unit.Dp = 28.dp) {
+    val context = LocalContext.current
+    val bitmap = remember(context) {
+        runCatching {
+            val encoded = context.assets.open("interface-logo.base64").bufferedReader().use { it.readText() }
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }.getOrNull()
+    }
+    if (bitmap != null) {
+        Image(bitmap = bitmap, contentDescription = "Logotipo Gemini CLI Mobile", modifier = Modifier.size(size), contentScale = ContentScale.Crop)
+    } else {
+        Box(modifier = Modifier.size(size).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Color(0xFF3B82F6))), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+            Text("✦", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+    }
+}
 @Composable
 internal fun NativeDrawerItem(
     modifier: Modifier = Modifier,
@@ -82,6 +107,7 @@ internal fun NativePageHeader(
                     modifier = Modifier.size((34f * buttonScale).dp)
                 ) { Text("‹", fontSize = (25f * buttonScale).sp) }
             }
+            if (!showBack) NativeBrandLogo(size = 30.dp)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     title,
