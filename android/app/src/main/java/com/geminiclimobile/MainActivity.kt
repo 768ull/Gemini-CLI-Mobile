@@ -668,10 +668,18 @@ private fun HomeScreen(app: GeminiMobileApp) {
                             Text("Gemini CLI Mobile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("Mobile · Android nativo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(onClick = { drawerSearchOpen = !drawerSearchOpen; drawerSearchText = "" }) {
-                            Text(if (drawerSearchOpen) "✕" else "⌕", fontSize = 21.sp)
+                        TextButton(
+                            onClick = { drawerSearchOpen = !drawerSearchOpen; drawerSearchText = "" },
+                            modifier = Modifier.size(48.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                        ) {
+                            Text(if (drawerSearchOpen) "✕" else "⌕", fontSize = 21.sp, maxLines = 1)
                         }
-                        TextButton(onClick = { scope.launch { drawerState.close() } }) { Text("×", fontSize = 23.sp) }
+                        TextButton(
+                            onClick = { scope.launch { drawerState.close() } },
+                            modifier = Modifier.size(48.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                        ) { Text("×", fontSize = 23.sp, maxLines = 1) }
                     }
                     if (drawerSearchOpen) {
                         OutlinedTextField(
@@ -882,7 +890,6 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         Box {
                             TextButton(
                                 onClick = { modelMenuOpen = true },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 0.dp),
                                 modifier = Modifier.heightIn(min = 40.dp),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 0.dp)
                             ) {
@@ -1525,9 +1532,11 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         Box {
                             TextButton(
                                 onClick = { attachmentMenuOpen = true },
+                                modifier = Modifier.size(48.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                 enabled = !sending
                             ) {
-                                Text("＋", fontSize = (28f * buttonScale).sp, fontWeight = FontWeight.Light)
+                                Text("＋", fontSize = (28f * buttonScale).sp, fontWeight = FontWeight.Light, maxLines = 1)
                             }
                             DropdownMenu(
                                 expanded = attachmentMenuOpen,
@@ -1610,9 +1619,11 @@ private fun HomeScreen(app: GeminiMobileApp) {
                                     }
                                 }
                             },
+                            modifier = Modifier.size(48.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                             enabled = !sending
                         ) {
-                            Text(if (voiceListening) "■" else "🎙️", fontSize = (20f * buttonScale).sp, color = if (voiceListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                            Text(if (voiceListening) "■" else "🎙️", fontSize = (20f * buttonScale).sp, color = if (voiceListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, maxLines = 1)
                         }
 
                         Button(
@@ -1726,7 +1737,11 @@ private fun ChatActionsMenu(
 ) {
     var expanded by remember(conversation.id) { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { expanded = true }) { Text("⋮", fontSize = 22.sp) }
+        TextButton(
+            onClick = { expanded = true },
+            modifier = Modifier.size(48.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+        ) { Text("⋮", fontSize = 22.sp, maxLines = 1) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(if (conversation.pinned) "📌 Desafixar" else "📌 Fixar") },
