@@ -678,15 +678,12 @@ private fun HomeScreen(app: GeminiMobileApp) {
                         }
                     )
 
-                    Text(
-                        "CONVERSAS RECENTES",
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 12.dp, top = 10.dp)
-                    )
+                    Row(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (showHiddenChats) "CONVERSAS OCULTAS" else "CONVERSAS RECENTES", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { showHiddenChats = !showHiddenChats }) { Text(if (showHiddenChats) "Recentes" else "Ocultas", style = MaterialTheme.typography.labelSmall) }
+                    }
                     conversations
-                        .filter { !it.hidden }
+                        .filter { it.hidden == showHiddenChats }
                         .sortedWith(
                             compareByDescending<ChatConversation> { it.pinned }
                                 .thenByDescending { it.updatedAt }
@@ -824,7 +821,7 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     (context as? ComponentActivity)?.recreate()
                 },
                 showBack = libraryPageOpen || personalizePageOpen || settingsPageOpen,
-                subtitle = "Mobile · Android nativo",
+                subtitle = if (libraryPageOpen || personalizePageOpen || settingsPageOpen) "Mobile · Android nativo" else "",
                 modelSelector = if (!libraryPageOpen && !personalizePageOpen && !settingsPageOpen) {
                     {
                         Box {
@@ -1420,6 +1417,20 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    if (voiceListening) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("●  Ouvindo sua voz...", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                            TextButton(onClick = { speechRecognizer?.stopListening(); voiceListening = false }) { Text("Parar") }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { researchMode = if (researchMode == "web") "normal" else "web" }, enabled = !sending) {
+                            Text(if (researchMode == "web") "🌐 Web ✓" else "🌐 Web", color = if (researchMode == "web") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { researchMode = if (researchMode == "deep") "normal" else "deep" }, enabled = !sending) {
+                            Text(if (researchMode == "deep") "🧠 Deep Research ✓" else "🧠 Deep Research", color = if (researchMode == "deep") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     if (pendingFiles.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             pendingFiles.forEach { file ->
@@ -1593,6 +1604,26 @@ private fun HomeScreen(app: GeminiMobileApp) {
             }
 
         }
+    }
+
+    if (clearHistoryConfirm) {
+        AlertDialog(
+            onDismissRequest = { clearHistoryConfirm = false },
+            title = { Text("Limpar histórico local?") },
+            text = { Text("Todas as conversas salvas serão removidas deste dispositivo. Esta ação não pode ser desfeita.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val fresh = ChatConversation()
+                    saveConversations(listOf(fresh))
+                    activeConversationId = fresh.id
+                    temporaryChat = false
+                    temporaryConversation = null
+                    clearHistoryConfirm = false
+                    notice = "Histórico local limpo."
+                }) { Text("Limpar", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { clearHistoryConfirm = false }) { Text("Cancelar") } }
+        )
     }
 
     val renameTarget = conversations.firstOrNull { it.id == renameTargetId }
