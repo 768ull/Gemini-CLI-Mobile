@@ -117,12 +117,16 @@ class GeminiMobileApp : Application(), ProotHost {
         appendTerminalLog("\n[ERRO] $message\n")
     }
 
-    private fun clearLegacyTerminalApiKey() {
+    private fun debianRootFs(): File? {
         val rootCandidates = listOf(
             File(prefixDir, "var/lib/pr/containers/debian/rootfs"),
             File(prefixDir, "var/lib/pr/installed-rootfs/debian")
         )
-        val rootFs = rootCandidates.firstOrNull { File(it, "root").isDirectory } ?: return
+        return rootCandidates.firstOrNull { File(it, "root").isDirectory }
+    }
+
+    private fun clearLegacyTerminalApiKey() {
+        val rootFs = debianRootFs() ?: return
         val legacyEnvFile = File(rootFs, "root/.config/gemini-cli-mobile/env")
         if (legacyEnvFile.exists() && legacyEnvFile.delete()) {
             appendTerminalLog(
@@ -130,6 +134,44 @@ class GeminiMobileApp : Application(), ProotHost {
                     "O login do Gemini CLI agora é independente.\n"
             )
         }
+    }
+
+    fun installAndroidBrowserBridge() {
+        val rootFs = debianRootFs() ?: return
+        val xdgOpen = File(rootFs, "usr/local/bin/xdg-open")
+        xdgOpen.parentFile?.mkdirs()
+        xdgOpen.writeText(
+            """#!/bin/sh
+URL="${1:-}"
+case "$URL" in
+  https://accounts.google.com/o/oauth2/*) ;;
+  *) exit 1 ;;
+esac
+TARGET=/root/.config/gemini-cli-mobile
+mkdir -p "$TARGET"
+TEMP="$TARGET/pending-browser-url.tmp"
+printf '%s\n' "$URL" > "$TEMP"
+chmod 600 "$TEMP"
+mv -f "$TEMP" "$TARGET/pending-browser-url"
+exit 0
+"""
+        )
+        xdgOpen.setExecutable(true, false)
+    }
+
+    fun clearPendingBrowserUrl() {
+        val rootFs = debianRootFs() ?: return
+        File(rootFs, "root/.config/gemini-cli-mobile/pending-browser-url").delete()
+        File(rootFs, "root/.config/gemini-cli-mobile/pending-browser-url.tmp").delete()
+    }
+
+    fun takePendingBrowserUrl(): String? {
+        val rootFs = debianRootFs() ?: return null
+        val pending = File(rootFs, "root/.config/gemini-cli-mobile/pending-browser-url")
+        if (!pending.isFile) return null
+        val url = runCatching { pending.readText().trim() }.getOrNull()
+        pending.delete()
+        return url?.takeIf { it.startsWith("https://accounts.google.com/o/oauth2/") }
     }
 
     override val prefixDir: File
@@ -170,8 +212,11 @@ class GeminiMobileApp : Application(), ProotHost {
             setupTasks = defaultSetupTasks.map { it.copy(status = "completed") }
             setupCurrentStep = "Todos os componentes estão prontos"
         }
-        clearLegacyTerminalApiKey()
         bootstrapSucceeded = PrBootstrap(this, this, BOOTSTRAP_VERSION).run()
+        if (bootstrapSucceeded) {
+            clearLegacyTerminalApiKey()
+            installAndroidBrowserBridge()
+        }
     }
 
     private companion object {
