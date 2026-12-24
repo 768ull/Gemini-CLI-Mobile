@@ -1467,15 +1467,19 @@ private fun HomeScreen(app: GeminiMobileApp) {
                     }
 
                     if (researchMode != "normal") {
-                        Text(
-                            when (researchMode) {
-                                "deep" -> "🧠 Deep Research ativado"
-                                "browser" -> "🌐 Pesquisa com navegador WebView ativada"
-                                else -> "🌐 Pesquisa na Web ativada"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                when (researchMode) {
+                                    "deep" -> "🧠 Deep Research ativado"
+                                    "browser" -> "🌐 Pesquisa com navegador ativada"
+                                    else -> "🌐 Pesquisa na Web ativada"
+                                },
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            TextButton(onClick = { researchMode = "normal" }) { Text("×") }
+                        }
                     }
                     if (thinkingMode) {
                         Text(
