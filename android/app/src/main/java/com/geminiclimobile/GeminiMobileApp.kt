@@ -140,19 +140,88 @@ class GeminiMobileApp : Application(), ProotHost {
         val rootFs = debianRootFs() ?: return
         val xdgOpen = File(rootFs, "usr/local/bin/xdg-open")
         xdgOpen.parentFile?.mkdirs()
+        val dollar = '
+        xdgOpen.setExecutable(true, false)
+    }
+
+    fun clearPendingBrowserUrl() {
+        val rootFs = debianRootFs() ?: return
+        File(rootFs, "root/.config/gemini-cli-mobile/pending-browser-url").delete()
+        File(rootFs, "root/.config/gemini-cli-mobile/pending-browser-url.tmp").delete()
+    }
+
+    fun takePendingBrowserUrl(): String? {
+        val rootFs = debianRootFs() ?: return null
+        val pending = File(rootFs, "root/.config/gemini-cli-mobile/pending-browser-url")
+        if (!pending.isFile) return null
+        val url = runCatching { pending.readText().trim() }.getOrNull()
+        pending.delete()
+        return url?.takeIf { it.startsWith("https://accounts.google.com/o/oauth2/") }
+    }
+
+    override val prefixDir: File
+        get() = File(filesDir, "usr")
+
+    override val homeDir: File
+        get() = File(filesDir, "home")
+
+    @get:JvmName("getProotPackageName")
+    override val packageName: String
+        get() = super.getPackageName()
+
+    @get:JvmName("getProotCacheDir")
+    override val cacheDir: File
+        get() = super.getCacheDir()
+
+    override val dnsServers: List<String>
+        get() {
+            val connectivity = getSystemService(ConnectivityManager::class.java) ?: return emptyList()
+            val network = connectivity.activeNetwork ?: return emptyList()
+            val link = connectivity.getLinkProperties(network) ?: return emptyList()
+            val hasIpv6DefaultRoute = link.routes.any {
+                it.destination.prefixLength == 0 && it.destination.address is Inet6Address
+            }
+            return NetworkDns.usableServers(link.dnsServers, hasIpv6DefaultRoute)
+        }
+
+    @Volatile
+    var bootstrapSucceeded: Boolean = false
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        environmentPrepared = getSharedPreferences("setup_state", MODE_PRIVATE)
+            .getBoolean("environment_prepared", false)
+        if (environmentPrepared) {
+            setupPercent = 100
+            setupTasks = defaultSetupTasks.map { it.copy(status = "completed") }
+            setupCurrentStep = "Todos os componentes estão prontos"
+        }
+        bootstrapSucceeded = PrBootstrap(this, this, BOOTSTRAP_VERSION).run()
+        if (bootstrapSucceeded) {
+            clearLegacyTerminalApiKey()
+            installAndroidBrowserBridge()
+        }
+    }
+
+    private companion object {
+        const val BOOTSTRAP_VERSION = 1
+    }
+}
+
         xdgOpen.writeText(
             """#!/bin/sh
-URL="${1:-}"
-case "$URL" in
+URL="${dollar}{1:-}"
+case "${dollar}URL" in
   https://accounts.google.com/o/oauth2/*) ;;
   *) exit 1 ;;
 esac
 TARGET=/root/.config/gemini-cli-mobile
-mkdir -p "$TARGET"
-TEMP="$TARGET/pending-browser-url.tmp"
-printf '%s\n' "$URL" > "$TEMP"
-chmod 600 "$TEMP"
-mv -f "$TEMP" "$TARGET/pending-browser-url"
+mkdir -p "${dollar}TARGET"
+TEMP="${dollar}TARGET/pending-browser-url.tmp"
+printf '%s\n' "${dollar}URL" > "${dollar}TEMP"
+chmod 600 "${dollar}TEMP"
+mv -f "${dollar}TEMP" "${dollar}TARGET/pending-browser-url"
 exit 0
 """
         )
